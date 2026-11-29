@@ -110,6 +110,7 @@ export async function createTicket(input: {
   text: string;
   booking?: BookingSummary | null;
   attachments?: FileRef[];
+  priority?: TicketPriority; // Medium unless the request says otherwise (an urgent concern is High)
 }) {
   const col = await collection();
   const now = new Date();
@@ -119,7 +120,7 @@ export async function createTicket(input: {
     studentName: input.studentName,
     topic: input.topic,
     subject: input.subject,
-    priority: "Medium",
+    priority: input.priority ?? "Medium",
     status: "Open",
     assignee: "Unassigned",
     assigneeId: null,

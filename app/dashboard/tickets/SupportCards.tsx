@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { CalendarIcon, CloseIcon, InfoIcon, PhoneIcon } from "../_components/icons";
 import GuidedBooking from "./GuidedBooking";
@@ -42,7 +43,9 @@ export default function SupportCards({
   const bookable = SUPPORT_GROUPS.filter((g) => !g.formLink);
   const forms = SUPPORT_GROUPS.filter((g) => g.formLink);
 
-  const openForm = () => toast(`The feedback and complaints form is coming soon. For now, call ${PHONE.text}.`);
+  const router = useRouter();
+  // Feedback and concerns: the Student Feedback and Concerns Form
+  const openForm = () => router.push("/dashboard/tickets/concerns");
   // back to the cards: the booking shrinks away first
   const backToTopics = () => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return void setBooking(null);
@@ -131,7 +134,7 @@ export default function SupportCards({
               <span className="block text-lg font-bold text-ink">{g.title}</span>
               <span className="block text-sm text-ink/75">{g.subtitle}</span>
             </span>
-            {/* no form link yet: the button says so instead of going nowhere */}
+            {/* opens the Student Feedback and Concerns Form */}
             <button
               type="button"
               onClick={openForm}

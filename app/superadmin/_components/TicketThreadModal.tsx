@@ -80,10 +80,10 @@ export default function TicketThreadModal({
         </div>
 
         <div className="soft-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-7">
-          {/* screenshots the student added (tech support): click to open full size */}
+          {/* files the student added (tech support screenshots, feedback and concerns documents): click to open */}
           {ticket.attachments.length > 0 && (
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink">Screenshots</p>
+              <p className="text-[11px] font-medium uppercase tracking-wide text-ink">Attachments</p>
               <ul className="mt-2 flex flex-wrap gap-2.5">
                 {ticket.attachments.map((f) => (
                   <li key={f.id}>
@@ -94,8 +94,16 @@ export default function TicketThreadModal({
                       title={`Open ${f.name}`}
                       className="block size-24 overflow-hidden rounded-xl ring-1 ring-ink/10 transition hover:ring-2 hover:ring-plum"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- private file served by /api/files */}
-                      <img src={`/api/files/${f.id}?inline=1`} alt={f.name} className="size-full object-cover" />
+                      {/.(png|jpe?g)$/i.test(f.name) ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- private file served by /api/files
+                        <img src={`/api/files/${f.id}?inline=1`} alt={f.name} className="size-full object-cover" />
+                      ) : (
+                        // a document (PDF, Word, PowerPoint): its type and name instead of a picture
+                        <span className="flex size-full flex-col items-center justify-center gap-1 bg-lilac/60 p-2 text-center">
+                          <span className="text-xs font-bold uppercase text-plum">{f.name.split(".").pop()}</span>
+                          <span className="line-clamp-2 break-all text-[10px] leading-tight text-ink">{f.name}</span>
+                        </span>
+                      )}
                     </a>
                   </li>
                 ))}
