@@ -37,7 +37,7 @@ export default function BookingResults({ tickets, onUpdate }: { tickets: TicketD
                     <CheckIcon className="h-4 w-4" />
                   </span>
                   <span>
-                    <span className="block text-sm font-semibold text-ink">Booking submitted</span>
+                    <span className="block text-sm font-semibold text-ink">{t.booking ? "Booking submitted" : "Request submitted"}</span>
                     <span className="block text-xs text-ink">
                       {t.ticketId} · {t.created}
                     </span>

@@ -14,7 +14,7 @@ export type SupportGroup = {
   where: string; // the line next to the pin icon
   lines: [string, string];
   options: SupportOption[];
-  formLink?: boolean; // no booking: shown as the "Feedback and concerns" row with an Open form button (no form link yet)
+  formLink?: boolean; // no booking: shown as the "Feedback and concerns" row; Open form goes to /dashboard/tickets/concerns
 };
 
 export const SUPPORT_GROUPS: SupportGroup[] = [

@@ -41,7 +41,7 @@ export type SubmissionContent = {
   evidence?: { evidenceId: string; files: FileRef[] }[]; // workplace: files uploaded for each evidence item
   supervisor?: string; // workplace supervisor's name
   // The student ticked the declaration when submitting (Theory / Workplacement Task); the text they agreed to is kept with it
-  // `signature`: drawn with the mouse or uploaded as a picture (newer submissions)
+  // `signature`: drawn (finger, stylus or mouse) or uploaded as a picture (newer submissions)
   declaration?: { agreedAt: string; intro?: string; points?: string[]; agree?: string; signature?: { file: FileRef; method: "drawn" | "uploaded" } };
   // Theory / Workplacement Task with attachments asked for: which uploaded file went into which one
   slots?: { slotId: string; label: string; fileIds: string[] }[];

@@ -8,6 +8,7 @@ import { BOOKING_TOPIC_PREFIX, checkBooking, timeLabel, type BookingInput } from
 import { ownedUploads } from "@/lib/files";
 import { TECH_SUPPORT_TOPIC, TICKET_ATTACHMENTS_MAX, TICKET_TOPICS, type TicketDTO } from "@/lib/ticket-meta";
 import { addTicketMessage, createTicket } from "@/lib/tickets";
+import { ACTION_SHORT, CONCERN_FILES_MAX, CONCERN_TOPIC, checkConcern, concernText, type ConcernInput } from "@/lib/concern-meta";
 
 type Result = { ok: true; ticket: TicketDTO } | { ok: false; error: string };
 
@@ -115,6 +116,36 @@ export async function bookSupportAction(input: BookingInput): Promise<Result> {
   const ticket = await createTicket({ studentId: session.sub, studentName: session.name, topic: `${BOOKING_TOPIC_PREFIX} · ${b.group.title}`, subject, text, booking });
   await logActivity(session.name, `booked support (${b.group.title}) — ${ticket.ticketId}`, "ticket");
   await logStudent({ studentId: session.sub, studentName: session.name, action: "Booked support", detail: `${ticket.ticketId} · ${b.group.title}` });
+  revalidatePath("/dashboard/tickets");
+  revalidatePath("/superadmin", "layout");
+  return { ok: true, ticket };
+}
+
+// Student Feedback and Concerns Form. Saved only when the student submits: it becomes a Support ticket
+// ("Feedback and concerns · <type>") that Admin → Support handles. An urgent or safety matter is High priority.
+// `fileIds`: supporting documents the student uploaded on submit (/api/files), at most CONCERN_FILES_MAX.
+export async function submitConcernAction(input: Partial<ConcernInput> & { fileIds?: string[] }): Promise<Result> {
+  const session = await requireStudent();
+  const c = checkConcern(input, melbourneToday());
+  if (!c.ok) return c;
+
+  const ids = [...new Set((Array.isArray(input.fileIds) ? input.fileIds : []).map(String))];
+  if (ids.length > CONCERN_FILES_MAX) return { ok: false, error: `Add at most ${CONCERN_FILES_MAX} supporting documents.` };
+  const attachments = await ownedUploads(ids, session.sub);
+  if (attachments.length !== ids.length) return { ok: false, error: "A document couldn’t be added. Upload it again." };
+
+  const short = ACTION_SHORT[c.action];
+  const ticket = await createTicket({
+    studentId: session.sub,
+    studentName: session.name,
+    topic: `${CONCERN_TOPIC} · ${short}`,
+    subject: `${short}: ${c.category}`.slice(0, 140),
+    text: concernText(c),
+    attachments,
+    priority: c.urgent === "Yes" ? "High" : "Medium",
+  });
+  await logActivity(session.name, `submitted ${short.toLowerCase()} ${ticket.ticketId}`, "ticket");
+  await logStudent({ studentId: session.sub, studentName: session.name, action: "Feedback and concerns", detail: `${ticket.ticketId} · ${short} · ${c.category}` });
   revalidatePath("/dashboard/tickets");
   revalidatePath("/superadmin", "layout");
   return { ok: true, ticket };

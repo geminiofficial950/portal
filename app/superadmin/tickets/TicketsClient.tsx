@@ -14,6 +14,7 @@ import {
   type TicketStatus,
 } from "@/lib/ticket-meta";
 import { BOOKING_TOPIC_PREFIX } from "@/lib/support-booking-meta";
+import { CONCERN_TOPIC } from "@/lib/concern-meta";
 import { assignTicketAction, replyTicketAction, setTicketPriorityAction, setTicketStatusAction } from "./actions";
 
 const statusStyle: Record<TicketStatus, string> = {
@@ -34,9 +35,10 @@ type Assignee = { trainerId: string; name: string };
 
 export default function TicketsClient({ initialTickets, assignees }: { initialTickets: TicketDTO[]; assignees: Assignee[] }) {
   const [list, setList] = useState(initialTickets);
-  const [filter, setFilter] = useState<"All" | "Bookings" | "Tech support" | TicketStatus>("All");
+  const [filter, setFilter] = useState<"All" | "Bookings" | "Tech support" | "Concerns" | TicketStatus>("All");
   const isBooking = (t: TicketDTO) => t.topic.startsWith(BOOKING_TOPIC_PREFIX);
   const isTech = (t: TicketDTO) => t.topic === TECH_SUPPORT_TOPIC; // raised from the student sidebar's "Tech support" button
+  const isConcern = (t: TicketDTO) => t.topic.startsWith(CONCERN_TOPIC); // the Student Feedback and Concerns Form
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
   const q = query.trim().toLowerCase();
   const visible = list.filter(
     (t) =>
-      (filter === "All" || (filter === "Bookings" ? isBooking(t) : filter === "Tech support" ? isTech(t) : t.status === filter)) &&
+      (filter === "All" || (filter === "Bookings" ? isBooking(t) : filter === "Tech support" ? isTech(t) : filter === "Concerns" ? isConcern(t) : t.status === filter)) &&
       (!q || t.subject.toLowerCase().includes(q) || t.studentName.toLowerCase().includes(q) || t.ticketId.toLowerCase().includes(q)),
   );
   const open = list.find((t) => t.ticketId === openId) ?? null;
@@ -89,7 +91,7 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {(["All", "Bookings", "Tech support", ...TICKET_STATUSES] as const).map((f) => (
+          {(["All", "Bookings", "Tech support", "Concerns", ...TICKET_STATUSES] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -101,6 +103,11 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
               {f === "Tech support" && list.some((t) => isTech(t) && t.status !== "Resolved") && (
                 <span className="ml-1.5 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
                   {list.filter((t) => isTech(t) && t.status !== "Resolved").length}
+                </span>
+              )}
+              {f === "Concerns" && list.some((t) => isConcern(t) && t.status !== "Resolved") && (
+                <span className="ml-1.5 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                  {list.filter((t) => isConcern(t) && t.status !== "Resolved").length}
                 </span>
               )}
             </button>
@@ -139,7 +146,7 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
               <p className="mt-1.5 font-medium text-ink">{t.subject}</p>
               <p className="mt-0.5 text-[11px] text-ink">
                 {t.studentName} ({t.studentId}) · raised {t.created} · {t.messages.length} message{t.messages.length === 1 ? "" : "s"}
-                {t.attachments.length > 0 && ` · ${t.attachments.length} screenshot${t.attachments.length === 1 ? "" : "s"}`}
+                {t.attachments.length > 0 && ` · ${t.attachments.length} attachment${t.attachments.length === 1 ? "" : "s"}`}
               </p>
               <TicketProgress ticket={t} />
             </div>

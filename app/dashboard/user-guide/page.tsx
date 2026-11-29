@@ -89,7 +89,7 @@ const guides: Guide[] = [
       },
       {
         title: "Upload your file",
-        detail: "PDF, DOCX, or JPG under 10MB. Then tick the declaration and sign it with your mouse or a picture of your signature.",
+        detail: "PDF, DOCX, or JPG under 10MB. Then tick the declaration and sign it with your finger or mouse, or upload a picture of your signature.",
       },
       {
         title: "Submit and wait",

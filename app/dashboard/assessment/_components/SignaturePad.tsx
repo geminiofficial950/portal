@@ -21,7 +21,23 @@ async function uploadFile(file: File): Promise<FileRef | null> {
   return data as FileRef;
 }
 
-// The student signs the declaration: draw with the mouse (or a finger), or upload a picture of their signature.
+// A stroke on the signature box, from a point on screen (clientX/clientY)
+function beginStroke(c: HTMLCanvasElement, x: number, y: number) {
+  const r = c.getBoundingClientRect();
+  const ctx = c.getContext("2d")!;
+  ctx.beginPath();
+  ctx.moveTo(x - r.left, y - r.top);
+  ctx.lineTo(x - r.left + 0.1, y - r.top + 0.1);
+  ctx.stroke();
+}
+function continueStroke(c: HTMLCanvasElement, x: number, y: number) {
+  const r = c.getBoundingClientRect();
+  const ctx = c.getContext("2d")!;
+  ctx.lineTo(x - r.left, y - r.top);
+  ctx.stroke();
+}
+
+// The student signs the declaration: draw with a finger, stylus or mouse, or upload a picture of their signature.
 // The signature is saved as an image and printed on the declaration certificate.
 export default function SignaturePad({ value, onChange }: { value: Signature | null; onChange: (s: Signature | null) => void }) {
   const [mode, setMode] = useState<"draw" | "upload">("draw");
@@ -31,49 +47,86 @@ export default function SignaturePad({ value, onChange }: { value: Signature | n
   const drawing = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // A white, sharp canvas (scaled for high-DPI screens) with a dark pen
+  // A white, sharp canvas (scaled for high-DPI screens) with a dark pen. Sized from its box on screen — and again
+  // whenever that box changes (e.g. it was hidden when it first rendered, or a tablet is turned), so it never stays 0×0.
   useEffect(() => {
     const c = canvas.current;
     if (!c || value || mode !== "draw") return;
-    const ratio = window.devicePixelRatio || 1;
-    c.width = c.offsetWidth * ratio;
-    c.height = c.offsetHeight * ratio;
-    const ctx = c.getContext("2d")!;
-    ctx.scale(ratio, ratio);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, c.offsetWidth, c.offsetHeight);
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#1d1b33";
+    const fit = () => {
+      const w = c.offsetWidth;
+      const h = c.offsetHeight;
+      if (!w || !h) return; // not visible yet
+      const ratio = window.devicePixelRatio || 1;
+      if (c.width === Math.round(w * ratio) && c.height === Math.round(h * ratio)) return;
+      c.width = Math.round(w * ratio);
+      c.height = Math.round(h * ratio);
+      const ctx = c.getContext("2d")!;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#1d1b33";
+      drawing.current = false;
+      setDrawn(false); // resizing clears the box, so ask for the signature again
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(c);
+    return () => watch.disconnect();
   }, [value, mode]);
 
-  const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-
+  // Mouse, pen and (in most browsers) finger: pointer events
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     drawing.current = true;
-    const ctx = e.currentTarget.getContext("2d")!;
-    const p = point(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + 0.1, p.y + 0.1);
-    ctx.stroke();
+    beginStroke(e.currentTarget, e.clientX, e.clientY);
     setDrawn(true);
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawing.current) return;
-    const ctx = e.currentTarget.getContext("2d")!;
-    const p = point(e);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    if (drawing.current) continueStroke(e.currentTarget, e.clientX, e.clientY);
   };
   const up = () => {
     drawing.current = false;
   };
+
+  // Finger on phones and tablets. iPhone/iPad Safari can start scrolling the page (and cancel the stroke) even with
+  // `touch-action: none`, so touches on the box are stopped here with non-passive listeners. Browsers without
+  // pointer events (older iPads) draw from these touches instead.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c || value || mode !== "draw") return;
+    const usePointer = typeof window.PointerEvent === "function";
+    const touchStart = (e: TouchEvent) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (usePointer || !t) return;
+      drawing.current = true;
+      beginStroke(c, t.clientX, t.clientY);
+      setDrawn(true);
+    };
+    const touchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (!usePointer && t && drawing.current) continueStroke(c, t.clientX, t.clientY);
+    };
+    const touchEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      if (!usePointer) drawing.current = false;
+    };
+    c.addEventListener("touchstart", touchStart, { passive: false });
+    c.addEventListener("touchmove", touchMove, { passive: false });
+    c.addEventListener("touchend", touchEnd, { passive: false });
+    c.addEventListener("touchcancel", touchEnd, { passive: false });
+    return () => {
+      c.removeEventListener("touchstart", touchStart);
+      c.removeEventListener("touchmove", touchMove);
+      c.removeEventListener("touchend", touchEnd);
+      c.removeEventListener("touchcancel", touchEnd);
+    };
+  }, [value, mode]);
 
   const clear = () => {
     const c = canvas.current;
@@ -118,7 +171,7 @@ export default function SignaturePad({ value, onChange }: { value: Signature | n
         <img src={`/api/files/${value.file.id}?inline=1`} alt="Your signature" className="h-20 w-56 rounded-lg bg-white object-contain ring-1 ring-ink/10" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold text-emerald-900">Signed ✓</p>
-          <p className="text-sm text-ink">{value.method === "drawn" ? "Drawn with the mouse" : "Uploaded picture"}</p>
+          <p className="text-sm text-ink">{value.method === "drawn" ? "Drawn signature" : "Uploaded picture"}</p>
         </div>
         <button type="button" onClick={() => onChange(null)} className="rounded-xl border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-lilac">
           Sign again
@@ -131,7 +184,7 @@ export default function SignaturePad({ value, onChange }: { value: Signature | n
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="How to sign">
         <button type="button" role="tab" aria-selected={mode === "draw"} onClick={() => setMode("draw")} className={tabBtn(mode === "draw")}>
-          Draw with mouse
+          Draw
         </button>
         <button type="button" role="tab" aria-selected={mode === "upload"} onClick={() => setMode("upload")} className={tabBtn(mode === "upload")}>
           Upload signature
@@ -145,9 +198,9 @@ export default function SignaturePad({ value, onChange }: { value: Signature | n
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}
-            onPointerLeave={up}
-            aria-label="Signature box — sign here with your mouse or finger"
-            className="h-40 w-full max-w-xl cursor-crosshair touch-none rounded-xl border-2 border-dashed border-ink/30 bg-white"
+            onPointerCancel={up}
+            aria-label="Signature box — sign here with your finger, stylus or mouse"
+            className="h-40 w-full max-w-xl cursor-crosshair touch-none select-none rounded-xl border-2 border-dashed border-ink/30 bg-white [-webkit-touch-callout:none] [-webkit-user-select:none]"
           />
           <div className="flex flex-wrap gap-2">
             <button
