@@ -39,7 +39,23 @@ function Count() {
 
   if (!count) return null;
   return (
-    <span className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread update${count === 1 ? "" : "s"}`}>
+    <span data-updates-badge className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread update${count === 1 ? "" : "s"}`}>
+      {/* While there are unread updates, the whole Updates menu row asks for attention: a light red wash on the row
+          and the megaphone gives a short ring every few seconds. Scoped to the link that holds this badge, so no other
+          menu item or stylesheet changes; the ring stops for people who ask for less motion. */}
+      <style>{`
+        a:has(> [data-updates-badge]):not([aria-current="page"]) { background-color: rgb(244 63 94 / 0.10); }
+        @keyframes updates-ring {
+          0%, 78%, 100% { transform: rotate(0deg); }
+          82% { transform: rotate(-16deg); }
+          86% { transform: rotate(14deg); }
+          90% { transform: rotate(-10deg); }
+          94% { transform: rotate(6deg); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          a:has(> [data-updates-badge]) svg { transform-origin: 30% 60%; animation: updates-ring 3.2s ease-in-out infinite; }
+        }
+      `}</style>
       {/* a soft ring that keeps reminding — only for people who haven't asked for less motion */}
       <span aria-hidden className="absolute inset-0 rounded-full bg-rose-500/35 motion-safe:animate-ping" />
       <span aria-hidden className="relative grid h-6 min-w-6 place-items-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums text-white">
