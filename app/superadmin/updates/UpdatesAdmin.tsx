@@ -84,7 +84,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
         const rest = list.filter((u) => u.id !== res.update.id);
         return [res.update, ...rest].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.postedAt.localeCompare(a.postedAt));
       });
-      toast.success(draft.id ? "Update saved" : "Update posted");
+      toast.success(draft.id ? "Announcement saved" : "Announcement posted");
       setDraft(null);
     });
   };
@@ -95,7 +95,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
       const res = await deleteUpdateAction(u.id);
       if (!res.ok) return void toast.error(res.error);
       setUpdates((list) => list.filter((x) => x.id !== u.id));
-      toast.success("Update deleted");
+      toast.success("Announcement deleted");
     });
   };
 
@@ -103,19 +103,19 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold">Updates</h1>
-          <p className="mt-1 text-sm text-ink/75">College news for students. It shows only in their Updates menu, never in Notifications or email.</p>
+          <h1 className="text-3xl font-semibold">Announcements</h1>
+          <p className="mt-1 text-sm text-ink/75">College news for students. It shows only in their Announcements menu, never in Notifications or email.</p>
         </div>
         {!draft && (
           <button type="button" onClick={() => setDraft(empty)} className="rounded-full bg-plum px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-plum-light">
-            New update
+            New announcement
           </button>
         )}
       </div>
 
       {draft && (
         <form ref={formRef} onSubmit={save} className="scroll-mt-4 space-y-4 rounded-3xl border border-ink/10 bg-page p-5">
-          <h2 className="text-xl font-semibold">{draft.id ? "Edit update" : "New update"}</h2>
+          <h2 className="text-xl font-semibold">{draft.id ? "Edit announcement" : "New announcement"}</h2>
           <label className="block text-sm font-semibold">
             Title
             <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={UPDATE_TITLE_MAX} required className={input} />
@@ -186,7 +186,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
 
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={busy} className="rounded-full bg-plum px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-plum-light disabled:opacity-60">
-              {busy ? "Saving…" : draft.id ? "Save changes" : "Post update"}
+              {busy ? "Saving…" : draft.id ? "Save changes" : "Post announcement"}
             </button>
             <button type="button" onClick={() => setDraft(null)} className="rounded-full border border-ink/20 px-5 py-2.5 text-sm font-semibold hover:bg-ink/5">
               Cancel
@@ -195,7 +195,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
         </form>
       )}
 
-      <section className="space-y-3" aria-label="Posted updates">
+      <section className="space-y-3" aria-label="Posted announcements">
         {updates.map((u) => (
           <article key={u.id} className="space-y-2 rounded-3xl border border-ink/10 bg-page p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -229,7 +229,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
             </div>
           </article>
         ))}
-        {updates.length === 0 && <p className="text-sm text-ink/75">No updates yet. Post one and it will show in students’ Updates menu.</p>}
+        {updates.length === 0 && <p className="text-sm text-ink/75">No announcements yet. Post one and it will show in students’ Announcements menu.</p>}
       </section>
     </div>
   );

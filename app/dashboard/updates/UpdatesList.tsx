@@ -14,7 +14,7 @@ const PILL: Record<UpdatePriority, string> = { normal: "", important: "bg-amber-
 
 // Ways to narrow the list. Each shows how many updates it holds, so the panel also reads as a summary.
 const FILTERS = [
-  { id: "all", label: "All updates", test: () => true },
+  { id: "all", label: "All announcements", test: () => true },
   { id: "new", label: "New", test: (u: StudentUpdateDTO) => u.isNew },
   { id: "urgent", label: "Urgent", test: (u: StudentUpdateDTO) => u.priority === "urgent" },
   { id: "important", label: "Important", test: (u: StudentUpdateDTO) => u.priority === "important" },
@@ -53,7 +53,7 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
     <div className="animate-fade-up space-y-6">
       {/* lg: pushed down a little so it sits clear of the Text Style / clock bar in the top-right corner */}
       <header className="lg:pt-7">
-        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Updates</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Announcements</h1>
         <p className="mt-1.5 text-base text-ink/80">
           News from Stella College{unread.length ? ` · ${unread.length} new` : ""}
         </p>
@@ -61,14 +61,14 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
 
       {updates.length === 0 ? (
         <div className="s-card max-w-2xl rounded-[1.5rem] p-8 text-center">
-          <p className="text-lg font-semibold text-ink">No updates yet</p>
+          <p className="text-lg font-semibold text-ink">No announcements yet</p>
           <p className="mt-1 text-sm text-ink/70">When the college shares news with you, it will appear here.</p>
         </div>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_288px]">
           <div className="min-w-0 space-y-4">
             {/* phone and tablet: the filters as one scrolling row */}
-            <div role="group" aria-label="Filter updates" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+            <div role="group" aria-label="Filter announcements" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
               {FILTERS.map((f) => (
                 <button
                   key={f.id}
@@ -86,7 +86,7 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
             </div>
 
             {shown.length === 0 ? (
-              <p className="s-card rounded-[1.5rem] p-6 text-center text-sm text-ink/70">No updates match “{active.label}”.</p>
+              <p className="s-card rounded-[1.5rem] p-6 text-center text-sm text-ink/70">No announcements match “{active.label}”.</p>
             ) : (
               <ol className="space-y-4">
                 {shown.map((u) => (
@@ -99,7 +99,7 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-4">
-            <nav aria-label="Filter updates" className="s-card hidden rounded-[1.5rem] p-3 backdrop-blur-xl backdrop-saturate-150 lg:block">
+            <nav aria-label="Filter announcements" className="s-card hidden rounded-[1.5rem] p-3 backdrop-blur-xl backdrop-saturate-150 lg:block">
               <p className="px-3 pb-2 pt-1 text-base font-semibold text-ink">Show</p>
               <ul className="space-y-0.5">
                 {FILTERS.map((f) => {
@@ -130,7 +130,7 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
 
             <section aria-labelledby="ask-heading" className="s-card rounded-[1.5rem] p-5 backdrop-blur-xl backdrop-saturate-150">
               <h2 id="ask-heading" className="text-base font-semibold text-ink">
-                Questions about an update?
+                Questions about an announcement?
               </h2>
               <p className="mt-1 text-sm text-ink/70">Ask Student Services and we’ll help.</p>
               <Link

@@ -76,7 +76,7 @@ const variants = {
       // { label: "Classes", href: "/superadmin/classroom", icon: VideoIcon },
       { label: "Requests", href: "/superadmin/requests", icon: ClipboardIcon },
       { label: "Promotions", href: "/superadmin/promotions", icon: BroadcastIcon },
-      { label: "Updates", href: "/superadmin/updates", icon: BellIcon },
+      { label: "Announcements", href: "/superadmin/updates", icon: BellIcon },
       { label: "Admins", href: "/superadmin/admins", icon: ShieldIcon, superOnly: true },
       { label: "Support", href: "/superadmin/tickets", icon: TicketIcon },
       { label: "Settings", href: "/superadmin/settings", icon: SettingsIcon, superOnly: true },

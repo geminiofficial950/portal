@@ -33,7 +33,7 @@ const GROUPS = [
   {
     heading: "Help",
     items: [
-      { label: "Updates", href: "/dashboard/updates", icon: "Updates" },
+      { label: "Announcements", href: "/dashboard/updates", icon: "Updates" },
       { label: "Student support", href: "/dashboard/tickets", icon: "Support" },
       { label: "Portal help", href: "/dashboard/user-guide", icon: "Guide" },
     ],

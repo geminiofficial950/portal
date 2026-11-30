@@ -39,17 +39,17 @@ export async function saveUpdateAction(id: string | null, input: UpdateInput): P
   }
 
   const saved = id ? await editUpdate(id, { ...u, attachment }) : await createUpdate({ ...u, attachment }, admin.label);
-  if (!saved) return { ok: false, error: "That update was already deleted." };
-  await logActivity(admin.label, `${id ? "edited" : "posted"} the update “${saved.title}”`, "student");
+  if (!saved) return { ok: false, error: "That announcement was already deleted." };
+  await logActivity(admin.label, `${id ? "edited" : "posted"} the announcement “${saved.title}”`, "student");
   refresh();
   const [update] = await listUpdatesForAdmin(saved.id);
-  return update ? { ok: true, update } : { ok: false, error: "That update was already deleted." };
+  return update ? { ok: true, update } : { ok: false, error: "That announcement was already deleted." };
 }
 
 export async function deleteUpdateAction(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const admin = await requireAdmin();
-  if (!(await deleteUpdate(String(id)))) return { ok: false, error: "That update was already deleted." };
-  await logActivity(admin.label, "deleted an update", "student");
+  if (!(await deleteUpdate(String(id)))) return { ok: false, error: "That announcement was already deleted." };
+  await logActivity(admin.label, "deleted an announcement", "student");
   refresh();
   return { ok: true };
 }

@@ -46,7 +46,7 @@ describe("admin update actions", () => {
     const edited = await saveUpdateAction(first.update.id, { ...base, title: "Edited", audience: { batchIds: ["B1"], studentIds: [] } });
     expect(edited).toMatchObject({ ok: true, update: { title: "Edited", postedAt: first.update.postedAt, total: 1 } });
     expect(await deleteUpdateAction(first.update.id)).toEqual({ ok: true });
-    expect(await deleteUpdateAction(first.update.id)).toEqual({ ok: false, error: "That update was already deleted." });
+    expect(await deleteUpdateAction(first.update.id)).toEqual({ ok: false, error: "That announcement was already deleted." });
   });
 
   it("another admin can edit an update and keep its attachment", async () => {

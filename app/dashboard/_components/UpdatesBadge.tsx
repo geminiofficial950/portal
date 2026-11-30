@@ -39,7 +39,7 @@ function Count() {
 
   if (!count) return null;
   return (
-    <span data-updates-badge className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread update${count === 1 ? "" : "s"}`}>
+    <span data-updates-badge className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread announcement${count === 1 ? "" : "s"}`}>
       {/* While there are unread updates, the whole Updates menu row asks for attention:
           - the icon circle turns red with a white megaphone, and rings every few seconds
           - the row gets a red wash, a red label, and a soft red halo that swells and fades

@@ -19,14 +19,14 @@ describe("checkUpdate", () => {
   });
 
   it("needs a message of at most 4,000 characters", () => {
-    expect(err({ message: "" })).toBe("Write the update.");
-    expect(err({ message: "x".repeat(4001) })).toBe("Keep the update under 4,000 characters.");
+    expect(err({ message: "" })).toBe("Write the announcement.");
+    expect(err({ message: "x".repeat(4001) })).toBe("Keep the announcement under 4,000 characters.");
     expect(err({ message: "x".repeat(4000) })).toBeNull();
   });
 
   it("needs someone to show it to", () => {
-    expect(err({ audience: { batchIds: [], studentIds: [] } })).toBe("Choose who should see this update.");
-    expect(err({ audience: undefined })).toBe("Choose who should see this update.");
+    expect(err({ audience: { batchIds: [], studentIds: [] } })).toBe("Choose who should see this announcement.");
+    expect(err({ audience: undefined })).toBe("Choose who should see this announcement.");
   });
 
   it("removes duplicate ids, trims text and defaults the priority to normal", () => {

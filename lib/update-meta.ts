@@ -39,8 +39,8 @@ export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & Update
   if (!title) return { ok: false, error: "Add a title." };
   if (title.length > UPDATE_TITLE_MAX) return { ok: false, error: `Keep the title under ${UPDATE_TITLE_MAX} characters.` };
   const message = String(input?.message ?? "").trim();
-  if (!message) return { ok: false, error: "Write the update." };
-  if (message.length > UPDATE_MESSAGE_MAX) return { ok: false, error: "Keep the update under 4,000 characters." };
+  if (!message) return { ok: false, error: "Write the announcement." };
+  if (message.length > UPDATE_MESSAGE_MAX) return { ok: false, error: "Keep the announcement under 4,000 characters." };
 
   const a = input?.audience;
   let audience: UpdateAudience;
@@ -48,7 +48,7 @@ export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & Update
   else {
     const batchIds = ids(a && "batchIds" in a ? a.batchIds : []);
     const studentIds = ids(a && "studentIds" in a ? a.studentIds : []);
-    if (!batchIds.length && !studentIds.length) return { ok: false, error: "Choose who should see this update." };
+    if (!batchIds.length && !studentIds.length) return { ok: false, error: "Choose who should see this announcement." };
     audience = { batchIds, studentIds };
   }
   const priority = input?.priority ?? "normal";

@@ -5,7 +5,7 @@ import { listStudents } from "@/lib/students";
 import { listUpdatesForAdmin } from "@/lib/updates";
 import UpdatesAdmin from "./UpdatesAdmin";
 
-export const metadata: Metadata = { title: "Updates | Stella College" };
+export const metadata: Metadata = { title: "Announcements | Stella College" };
 
 // Admin → Updates: college news for students (all students, chosen batches or chosen students).
 // Shown only in the student's Updates menu — never in Notifications or email.
