@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { initials } from "@/lib/format";
 import { messageParts, PRIORITY_LABEL, type StudentUpdateDTO, type UpdatePriority } from "@/lib/update-meta";
-import { ArrowRightIcon, ClipboardIcon, HomeIcon, MailIcon, PhoneIcon, ShieldIcon, TicketIcon } from "./icons";
+import { ArrowRightIcon, ClipboardIcon, CompressIcon, ExpandIcon, HomeIcon, MailIcon, PhoneIcon, ShieldIcon, TicketIcon } from "./icons";
 
 export type TopCardStudent = {
   name: string;
@@ -43,14 +43,14 @@ export default function DashboardTopCard({ student, announcements }: { student: 
       {mode === "split" && (
         <div key="split" className="support-rise grid gap-5 @[40rem]:grid-cols-2 @[40rem]:gap-0">
           <div className="min-w-0 @[40rem]:pr-6">
-            <Identity name={student.name} />
+            <div className="flex items-start gap-3">
+              <Identity name={student.name} />
+              <IconToggle open={false} onClick={() => setMode("profile")} />
+            </div>
             <dl className="mt-5 grid gap-x-5 gap-y-4 border-t border-[var(--s-line)] pt-4 @[26rem]:grid-cols-2">
               <Field label="Student ID" value={student.studentId} icon={ClipboardIcon} />
               <Field label="Student portal requests" value={student.requests} icon={TicketIcon} href="/dashboard/requests" />
             </dl>
-            <button type="button" onClick={() => setMode("profile")} aria-expanded={false} className={`${textBtn} mt-3`}>
-              Show more <Chevron />
-            </button>
           </div>
           <div className="min-w-0 border-t border-[var(--s-line)] pt-5 @[40rem]:border-l @[40rem]:border-t-0 @[40rem]:pl-6 @[40rem]:pt-0">
             <AnnouncementsHeader fresh={fresh} />
@@ -76,11 +76,12 @@ export default function DashboardTopCard({ student, announcements }: { student: 
         <div key="profile" className="support-rise">
           <div className="flex flex-wrap items-center gap-4 @[26rem]:flex-nowrap">
             <Identity name={student.name} large />
-            <div className="w-full @[26rem]:w-auto">
+            <div className="flex w-full items-center gap-2 @[26rem]:w-auto">
               <Link href="/dashboard/course" className={ghost}>
                 My Courses
                 <ArrowRightIcon className="size-4 -rotate-45" />
               </Link>
+              <IconToggle open onClick={() => setMode("split")} />
             </div>
           </div>
           <dl className="mt-5 grid gap-x-5 gap-y-4 border-t border-[var(--s-line)] pt-4 @[23rem]:grid-cols-2 @[43rem]:grid-cols-3">
@@ -91,9 +92,6 @@ export default function DashboardTopCard({ student, announcements }: { student: 
             <Field label="Account status" value={student.status} icon={ShieldIcon} />
             <Field label="Student portal requests" value={student.requests} icon={TicketIcon} href="/dashboard/requests" />
           </dl>
-          <button type="button" onClick={() => setMode("split")} aria-expanded className={`${textBtn} mt-4`}>
-            Show less <Chevron up />
-          </button>
         </div>
       )}
 
@@ -111,6 +109,23 @@ export default function DashboardTopCard({ student, announcements }: { student: 
         </div>
       )}
     </section>
+  );
+}
+
+// the round expand / collapse button on the top-right of the profile side
+function IconToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const Icon = open ? CompressIcon : ExpandIcon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={open ? "Show less details" : "Show all my details"}
+      title={open ? "Show less" : "Show all details"}
+      className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--s-line)] bg-[var(--s-soft)] text-ink transition-colors hover:bg-[var(--s-badge-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--s-dark)]"
+    >
+      <Icon className="size-4" />
+    </button>
   );
 }
 
