@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { FileIcon } from "../_components/icons";
 import { messageParts, type StudentUpdateDTO } from "@/lib/update-meta";
 import { markUpdatesReadAction } from "./actions";
+import AttachmentViewer from "./AttachmentViewer";
 
 const UPDATES_READ_EVENT = "stella:updates-read"; // the menu badge (UpdatesBadge) listens for this
 
@@ -15,6 +16,7 @@ const when = (iso: string) =>
 export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }) {
   const unread = updates.filter((u) => u.isNew).map((u) => u.id);
   const unreadKey = unread.join(",");
+  const [viewing, setViewing] = useState<StudentUpdateDTO | null>(null); // the update whose attachment is open
 
   useEffect(() => {
     if (!unreadKey) return;
@@ -73,21 +75,25 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
                   )}
                 </p>
                 {u.attachment && (
-                  <a
-                    href={`/api/updates/${u.id}/attachment?inline=1`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--s-line)] bg-[var(--s-card)] px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-[var(--s-soft)]"
-                  >
-                    <FileIcon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{u.attachment.name}</span>
-                  </a>
+                  <div className="mt-4 flex max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewing(u)}
+                      aria-haspopup="dialog"
+                      className="inline-flex items-center gap-2 rounded-full bg-[var(--s-dark)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      <FileIcon className="h-4 w-4 shrink-0" />
+                      View attachment
+                    </button>
+                    <span className="min-w-0 truncate text-sm text-ink/65">{u.attachment.name}</span>
+                  </div>
                 )}
               </article>
             </li>
           ))}
         </ol>
       )}
+      {viewing?.attachment && <AttachmentViewer key={viewing.id} updateId={viewing.id} file={viewing.attachment} onClose={() => setViewing(null)} />}
     </div>
   );
 }
