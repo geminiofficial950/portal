@@ -1,0 +1,93 @@
+"use client";
+
+import { useEffect } from "react";
+import { FileIcon } from "../_components/icons";
+import { messageParts, type StudentUpdateDTO } from "@/lib/update-meta";
+import { markUpdatesReadAction } from "./actions";
+
+const UPDATES_READ_EVENT = "stella:updates-read"; // the menu badge (UpdatesBadge) listens for this
+
+const when = (iso: string) =>
+  new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" }).format(new Date(iso));
+
+// The list of updates. Opening it marks the new ones as read (they keep their "New" tag for this visit) and tells
+// the menu badge to refresh.
+export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }) {
+  const unread = updates.filter((u) => u.isNew).map((u) => u.id);
+  const unreadKey = unread.join(",");
+
+  useEffect(() => {
+    if (!unreadKey) return;
+    let live = true;
+    markUpdatesReadAction(unreadKey.split(","))
+      .then(() => live && window.dispatchEvent(new Event(UPDATES_READ_EVENT)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [unreadKey]);
+
+  return (
+    <div className="animate-fade-up space-y-6">
+      {/* lg: pushed down a little so it sits clear of the Text Style / clock bar in the top-right corner */}
+      <header className="lg:pt-7">
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Updates</h1>
+        <p className="mt-1.5 text-base text-ink/80">
+          News from Stella College{unread.length ? ` · ${unread.length} new` : ""}
+        </p>
+      </header>
+
+      {updates.length === 0 ? (
+        <div className="s-card max-w-2xl rounded-[1.5rem] p-8 text-center">
+          <p className="text-lg font-semibold text-ink">No updates yet</p>
+          <p className="mt-1 text-sm text-ink/70">When the college shares news with you, it will appear here.</p>
+        </div>
+      ) : (
+        <ol className="max-w-3xl space-y-4">
+          {updates.map((u) => (
+            <li key={u.id}>
+              <article
+                aria-labelledby={`update-${u.id}`}
+                className={`s-card rounded-[1.5rem] p-5 backdrop-blur-xl backdrop-saturate-150 sm:p-6 ${u.important ? "border-l-4 border-l-amber-500" : ""}`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {u.important && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">Important</span>}
+                  {u.isNew && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">New</span>}
+                  <p className="text-sm text-ink/65">
+                    <time dateTime={u.postedAt}>{when(u.postedAt)}</time> · {u.postedBy}
+                    {u.editedAt ? " · Edited" : ""}
+                  </p>
+                </div>
+                <h2 id={`update-${u.id}`} className="mt-2 text-xl font-semibold leading-snug text-ink">
+                  {u.title}
+                </h2>
+                <p className="mt-2 whitespace-pre-line text-base leading-relaxed text-ink/85">
+                  {messageParts(u.message).map((p, i) =>
+                    p.href ? (
+                      <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-ink underline underline-offset-2">
+                        {p.text}
+                      </a>
+                    ) : (
+                      <span key={i}>{p.text}</span>
+                    ),
+                  )}
+                </p>
+                {u.attachment && (
+                  <a
+                    href={`/api/updates/${u.id}/attachment?inline=1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--s-line)] bg-[var(--s-card)] px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-[var(--s-soft)]"
+                  >
+                    <FileIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{u.attachment.name}</span>
+                  </a>
+                )}
+              </article>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}

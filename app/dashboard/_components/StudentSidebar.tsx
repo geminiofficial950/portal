@@ -9,6 +9,7 @@ import ThemeToggle from "../../components/ThemeToggle";
 import { CloseIcon, CompressIcon, ExpandIcon, LogoutIcon, MenuIcon } from "./icons";
 import { StudentNavIcon } from "./StudentNavIcon";
 import TechSupport from "./TechSupport";
+import UpdatesBadge from "./UpdatesBadge";
 import { readFull, setFull, subscribeFull } from "./Sidebar";
 
 // The student's menu: flat navigation, filled navigation icons and a highlighted current page,
@@ -32,6 +33,7 @@ const GROUPS = [
   {
     heading: "Help",
     items: [
+      { label: "Updates", href: "/dashboard/updates", icon: "Updates" },
       { label: "Student support", href: "/dashboard/tickets", icon: "Support" },
       { label: "Portal help", href: "/dashboard/user-guide", icon: "Guide" },
     ],
@@ -72,6 +74,7 @@ function Links({ onNavigate, pathname = null }: { onNavigate: () => void; pathna
                       <StudentNavIcon name={icon} />
                     </span>
                     {label}
+                    {href === "/dashboard/updates" && <UpdatesBadge />}
                   </Link>
                 </li>
               );
