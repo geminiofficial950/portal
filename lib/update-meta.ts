@@ -5,16 +5,23 @@ import type { FileRef } from "./submission-meta";
 export const UPDATE_TITLE_MAX = 120;
 export const UPDATE_MESSAGE_MAX = 4000;
 
+/** How much an update matters: urgent (top, red), important (pinned, amber) or normal */
+export const UPDATE_PRIORITIES = ["normal", "important", "urgent"] as const;
+export type UpdatePriority = (typeof UPDATE_PRIORITIES)[number];
+export const PRIORITY_LABEL: Record<UpdatePriority, string> = { normal: "Normal", important: "Important", urgent: "Urgent" };
+/** Sort order: urgent first, then important, then normal */
+export const PRIORITY_RANK: Record<UpdatePriority, number> = { urgent: 0, important: 1, normal: 2 };
+
 /** Who sees an update: every student, or anyone in a chosen batch, or a chosen student */
 export type UpdateAudience = { all: true } | { all?: false; batchIds: string[]; studentIds: string[] };
 
-export type UpdateInput = { title: string; message: string; important: boolean; audience: UpdateAudience; attachmentId: string | null };
+export type UpdateInput = { title: string; message: string; priority: UpdatePriority; audience: UpdateAudience; attachmentId: string | null };
 
 export type UpdateDTO = {
   id: string;
   title: string;
   message: string;
-  important: boolean;
+  priority: UpdatePriority;
   audience: UpdateAudience;
   attachment: FileRef | null;
   postedBy: string;
@@ -44,8 +51,10 @@ export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & Update
     if (!batchIds.length && !studentIds.length) return { ok: false, error: "Choose who should see this update." };
     audience = { batchIds, studentIds };
   }
+  const priority = input?.priority ?? "normal";
+  if (!UPDATE_PRIORITIES.includes(priority)) return { ok: false, error: "Choose a priority." };
   const attachmentId = input?.attachmentId ? String(input.attachmentId) : null;
-  return { ok: true, title, message, important: input?.important === true, audience, attachmentId };
+  return { ok: true, title, message, priority, audience, attachmentId };
 }
 
 /** Is this update meant for this student (their current batches)? */

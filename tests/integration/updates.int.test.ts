@@ -14,7 +14,7 @@ const seed = async () => {
     { studentId: "S4", name: "Four", email: "4@x.au", status: "Suspended", courses: [], batchIds: ["B1"], createdAt: past },
   ]);
 };
-const input = (over: object = {}) => ({ title: "T", message: "M", important: false, audience: { all: true as const }, attachmentId: null, attachment: null, ...over });
+const input = (over: object = {}) => ({ title: "T", message: "M", priority: "normal" as const, audience: { all: true as const }, attachmentId: null, attachment: null, ...over });
 
 describe("updates", () => {
   it("shows a batch update only to students in that batch, including the older groupId field", async () => {
@@ -56,7 +56,7 @@ describe("updates", () => {
   });
 
   it("puts important updates first", async () => {
-    const pinned = await createUpdate(input({ title: "Pinned", important: true }), "Admin");
+    const pinned = await createUpdate(input({ title: "Pinned", priority: "important" }), "Admin");
     await createUpdate(input({ title: "Newer, not pinned" }), "Admin");
     expect((await listUpdatesForAdmin())[0].id).toBe(pinned.id);
     expect((await listUpdatesForStudent("S2"))[0].id).toBe(pinned.id);
@@ -75,5 +75,21 @@ describe("updates", () => {
     const rows = await listUpdatesForAdmin(a.id);
     expect(rows.map((r) => r.id)).toEqual([a.id]);
     expect(rows[0]).toMatchObject({ total: 4, seen: 0 }); // S1, S2, S3 and S5 (added earlier) are active; S4 is suspended
+  });
+
+  it("orders urgent, then important, then the rest, newest first in each", async () => {
+    const urgent = await createUpdate(input({ title: "Urgent one", priority: "urgent" }), "Admin");
+    const order = (await listUpdatesForStudent("S2")).map((u) => u.priority);
+    expect(order[0]).toBe("urgent");
+    expect(order.indexOf("important")).toBeGreaterThan(order.lastIndexOf("urgent"));
+    expect(order.indexOf("normal")).toBeGreaterThan(order.lastIndexOf("important"));
+    expect((await listUpdatesForAdmin())[0].id).toBe(urgent.id);
+  });
+
+  it("reads an update saved before priorities existed (important: true) as important", async () => {
+    const db = await getDb();
+    const { insertedId } = await db.collection("studentUpdates").insertOne({ title: "Old", message: "M", important: true, audience: { all: true }, attachment: null, postedBy: "Admin", postedAt: new Date(), editedAt: null });
+    const old = (await listUpdatesForStudent("S2")).find((u) => u.id === insertedId.toHexString());
+    expect(old?.priority).toBe("important");
   });
 });

@@ -10,7 +10,7 @@ const { createUpdate, countUnread, listUpdatesForStudent } = await import("@/lib
 const { markUpdatesReadAction } = await import("@/app/dashboard/updates/actions");
 const { GET } = await import("@/app/api/updates/unread/route");
 
-const input = (audience: object) => ({ title: "T", message: "M", important: false, audience, attachmentId: null, attachment: null }) as Parameters<typeof createUpdate>[0];
+const input = (audience: object) => ({ title: "T", message: "M", priority: "normal", audience, attachmentId: null, attachment: null }) as Parameters<typeof createUpdate>[0];
 
 describe("student updates", () => {
   it("the unread count comes from the server for the signed-in student only", async () => {

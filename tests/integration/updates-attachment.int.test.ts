@@ -10,7 +10,7 @@ const { createUpdate } = await import("@/lib/updates");
 const { GET } = await import("@/app/api/updates/[id]/attachment/route");
 
 const call = (id: string) => GET(new NextRequest(`http://localhost/api/updates/${id}/attachment?inline=1`), { params: Promise.resolve({ id }) });
-const input = (over: object) => ({ title: "T", message: "M", important: false, audience: { batchIds: ["B1"], studentIds: [] }, attachmentId: null, attachment: null, ...over }) as Parameters<typeof createUpdate>[0];
+const input = (over: object) => ({ title: "T", message: "M", priority: "normal", audience: { batchIds: ["B1"], studentIds: [] }, attachmentId: null, attachment: null, ...over }) as Parameters<typeof createUpdate>[0];
 
 describe("update attachment download", () => {
   it("only the update's audience (and admins) can open it", async () => {

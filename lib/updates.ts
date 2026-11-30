@@ -2,14 +2,15 @@ import "server-only";
 import { ObjectId, type Filter } from "mongodb";
 import { getDb } from "./db";
 import type { FileRef } from "./submission-meta";
-import { meantFor, type AdminUpdateDTO, type StudentUpdateDTO, type UpdateAudience, type UpdateDTO, type UpdateInput } from "./update-meta";
+import { meantFor, PRIORITY_RANK, type AdminUpdateDTO, type StudentUpdateDTO, type UpdateAudience, type UpdateDTO, type UpdateInput, type UpdatePriority } from "./update-meta";
 
 // Updates (college news for students) and who has read them. Students are only read here, never changed.
 type UpdateDoc = {
   _id?: ObjectId;
   title: string;
   message: string;
-  important: boolean;
+  priority?: UpdatePriority;
+  important?: boolean; // updates saved before priorities existed
   audience: UpdateAudience;
   attachment: FileRef | null;
   postedBy: string;
@@ -25,7 +26,7 @@ async function collections() {
   const updates = db.collection<UpdateDoc>("studentUpdates");
   const reads = db.collection<ReadDoc>("studentUpdateReads");
   indexesReady ??= Promise.all([
-    updates.createIndex({ important: -1, postedAt: -1 }),
+    updates.createIndex({ postedAt: -1 }),
     reads.createIndex({ studentId: 1, updateId: 1 }, { unique: true }),
     reads.createIndex({ updateId: 1 }),
   ]);
@@ -33,13 +34,16 @@ async function collections() {
   return { db, updates, reads };
 }
 
-const ORDER = { important: -1, postedAt: -1, _id: -1 } as const;
+const ORDER = { postedAt: -1, _id: -1 } as const;
+const priorityOf = (d: UpdateDoc): UpdatePriority => d.priority ?? (d.important ? "important" : "normal");
+// urgent, then important, then normal — each newest first (the query already sorts by date)
+const byPriority = <T extends UpdateDoc>(docs: T[]) => [...docs].sort((a, b) => PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)]);
 
 const toDTO = (d: UpdateDoc): UpdateDTO => ({
   id: d._id!.toHexString(),
   title: d.title,
   message: d.message,
-  important: d.important,
+  priority: priorityOf(d),
   audience: d.audience,
   attachment: d.attachment,
   postedBy: d.postedBy,
@@ -69,7 +73,7 @@ export async function createUpdate(input: UpdateInput & { attachment: FileRef | 
   const doc: UpdateDoc = {
     title: input.title,
     message: input.message,
-    important: input.important,
+    priority: input.priority,
     audience: input.audience,
     attachment: input.attachment,
     postedBy,
@@ -87,7 +91,7 @@ export async function editUpdate(id: string, input: UpdateInput & { attachment: 
   const { updates } = await collections();
   const doc = await updates.findOneAndUpdate(
     { _id },
-    { $set: { title: input.title, message: input.message, important: input.important, audience: input.audience, attachment: input.attachment, editedAt: new Date() } },
+    { $set: { title: input.title, message: input.message, priority: input.priority, audience: input.audience, attachment: input.attachment, editedAt: new Date() }, $unset: { important: "" } },
     { returnDocument: "after" },
   );
   return doc ? toDTO(doc) : null;
@@ -116,7 +120,7 @@ export async function listUpdatesForAdmin(onlyId?: string): Promise<AdminUpdateD
   const { db, updates, reads } = await collections();
   const one = onlyId ? asId(onlyId) : null;
   if (onlyId && !one) return [];
-  const docs = await updates.find(one ? { _id: one } : {}).sort(ORDER).toArray();
+  const docs = byPriority(await updates.find(one ? { _id: one } : {}).sort(ORDER).toArray());
   if (!docs.length) return [];
   const active = (
     await db
@@ -143,7 +147,7 @@ export async function listUpdatesForStudent(studentId: string): Promise<StudentU
   const s = await studentFacts(studentId);
   if (!s) return [];
   const { updates, reads } = await collections();
-  const docs = await updates.find(forStudent(s)).sort(ORDER).toArray();
+  const docs = byPriority(await updates.find(forStudent(s)).sort(ORDER).toArray());
   const read = new Set((await reads.find({ studentId, updateId: { $in: docs.map((d) => d._id!.toHexString()) } }).toArray()).map((r) => r.updateId));
   return docs.map((d) => ({ ...toDTO(d), isNew: d.postedAt >= s.createdAt && !read.has(d._id!.toHexString()) }));
 }

@@ -2,14 +2,27 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import toast from "react-hot-toast";
-import { UPDATE_MESSAGE_MAX, UPDATE_TITLE_MAX, type AdminUpdateDTO, type UpdateAudience } from "@/lib/update-meta";
+import { PRIORITY_LABEL, PRIORITY_RANK, UPDATE_MESSAGE_MAX, UPDATE_PRIORITIES, UPDATE_TITLE_MAX, type AdminUpdateDTO, type UpdateAudience, type UpdatePriority } from "@/lib/update-meta";
 import type { FileRef } from "@/lib/submission-meta";
 import { deleteUpdateAction, saveUpdateAction } from "./actions";
 
 type Option = { id: string; name: string; detail: string };
-type Draft = { id: string | null; title: string; message: string; important: boolean; all: boolean; batchIds: string[]; studentIds: string[]; attachment: FileRef | null; file: File | null };
+type Draft = { id: string | null; title: string; message: string; priority: UpdatePriority; all: boolean; batchIds: string[]; studentIds: string[]; attachment: FileRef | null; file: File | null };
 
-const empty: Draft = { id: null, title: "", message: "", important: false, all: true, batchIds: [], studentIds: [], attachment: null, file: null };
+const empty: Draft = { id: null, title: "", message: "", priority: "normal", all: true, batchIds: [], studentIds: [], attachment: null, file: null };
+// what each priority does for students, shown under the dropdown
+const PRIORITY_HELP: Record<UpdatePriority, string> = {
+  normal: "Listed by date",
+  important: "Pinned near the top with an Important label",
+  urgent: "Shown first with a red Urgent label — for things students must act on now",
+};
+// a small label for the lists (normal updates get none)
+const priorityPill: Record<UpdatePriority, string> = {
+  normal: "",
+  important: "bg-amber-100 text-amber-900",
+  urgent: "bg-rose-100 text-rose-800",
+};
+
 const input = "mt-1 block w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-base text-ink outline-none transition-colors focus:border-plum focus:ring-4 focus:ring-plum/15";
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" }).format(new Date(iso));
@@ -35,7 +48,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
       id: u.id,
       title: u.title,
       message: u.message,
-      important: u.important,
+      priority: u.priority,
       all: u.audience.all === true,
       batchIds: u.audience.all === true ? [] : u.audience.batchIds,
       studentIds: u.audience.all === true ? [] : u.audience.studentIds,
@@ -62,14 +75,14 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
       const res = await saveUpdateAction(draft.id, {
         title: draft.title,
         message: draft.message,
-        important: draft.important,
+        priority: draft.priority,
         audience: draft.all ? { all: true } : { batchIds: draft.batchIds, studentIds: draft.studentIds },
         attachmentId,
       });
       if (!res.ok) return void toast.error(res.error);
       setUpdates((list) => {
         const rest = list.filter((u) => u.id !== res.update.id);
-        return [res.update, ...rest].sort((a, b) => Number(b.important) - Number(a.important) || b.postedAt.localeCompare(a.postedAt));
+        return [res.update, ...rest].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.postedAt.localeCompare(a.postedAt));
       });
       toast.success(draft.id ? "Update saved" : "Update posted");
       setDraft(null);
@@ -159,9 +172,16 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
             <p className="mt-1 text-ink/60">PDF, JPG or PNG, up to 10 MB</p>
           </div>
 
-          <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-semibold">
-            <input type="checkbox" checked={draft.important} onChange={(e) => setDraft({ ...draft, important: e.target.checked })} className="h-5 w-5 accent-plum" />
-            Important — pin to the top
+          <label className="block max-w-xs text-sm font-semibold">
+            Priority
+            <select value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as UpdatePriority })} className={input}>
+              {UPDATE_PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {PRIORITY_LABEL[p]}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-ink/60">{PRIORITY_HELP[draft.priority]}</span>
           </label>
 
           <div className="flex flex-wrap gap-3">
@@ -181,7 +201,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="wrap-anywhere text-lg font-semibold">
-                  {u.important && <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold text-amber-900">Important</span>}
+                  {u.priority !== "normal" && <span className={`mr-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold ${priorityPill[u.priority]}`}>{PRIORITY_LABEL[u.priority]}</span>}
                   {u.title}
                 </h2>
                 <p className="text-sm text-ink/75">

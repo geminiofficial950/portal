@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { FileIcon } from "../_components/icons";
-import { messageParts, type StudentUpdateDTO } from "@/lib/update-meta";
+import { messageParts, PRIORITY_LABEL, type StudentUpdateDTO, type UpdatePriority } from "@/lib/update-meta";
 import { markUpdatesReadAction } from "./actions";
 import AttachmentViewer from "./AttachmentViewer";
 
 const UPDATES_READ_EVENT = "stella:updates-read"; // the menu badge (UpdatesBadge) listens for this
+
+// urgent and important get a small label; normal updates get none
+const PILL: Record<UpdatePriority, string> = { normal: "", important: "bg-amber-100 text-amber-900", urgent: "bg-rose-100 text-rose-800" };
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" }).format(new Date(iso));
@@ -50,10 +53,10 @@ export default function UpdatesList({ updates }: { updates: StudentUpdateDTO[] }
             <li key={u.id}>
               <article
                 aria-labelledby={`update-${u.id}`}
-                className={`s-card rounded-[1.5rem] p-5 backdrop-blur-xl backdrop-saturate-150 sm:p-6 ${u.important ? "border-l-4 border-l-amber-500" : ""}`}
+                className="s-card rounded-[1.5rem] p-5 backdrop-blur-xl backdrop-saturate-150 sm:p-6"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  {u.important && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">Important</span>}
+                  {u.priority !== "normal" && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[u.priority]}`}>{PRIORITY_LABEL[u.priority]}</span>}
                   {u.isNew && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">New</span>}
                   <p className="text-sm text-ink/65">
                     <time dateTime={u.postedAt}>{when(u.postedAt)}</time> · {u.postedBy}

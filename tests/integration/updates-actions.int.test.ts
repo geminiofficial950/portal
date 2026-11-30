@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const { getDb } = await import("@/lib/db");
 const { saveUpdateAction, deleteUpdateAction } = await import("@/app/superadmin/updates/actions");
 
-const base = { title: "Exam week", message: "Exams start Monday.", important: false, audience: { all: true as const }, attachmentId: null };
+const base = { title: "Exam week", message: "Exams start Monday.", priority: "normal" as const, audience: { all: true as const }, attachmentId: null };
 const file = (owner: string, name: string) => ({ _id: new ObjectId(), filename: name, length: 100, chunkSize: 261120, uploadDate: new Date(), metadata: { ownerId: owner, contentType: "application/pdf" } });
 
 describe("admin update actions", () => {

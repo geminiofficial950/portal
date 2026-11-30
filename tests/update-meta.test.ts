@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkUpdate, meantFor, messageParts, type UpdateInput } from "@/lib/update-meta";
 
-const base: UpdateInput = { title: "Campus closed Friday", message: "The Melbourne campus is closed on Friday.", important: false, audience: { all: true }, attachmentId: null };
+const base: UpdateInput = { title: "Campus closed Friday", message: "The Melbourne campus is closed on Friday.", priority: "normal", audience: { all: true }, attachmentId: null };
 const err = (input: Partial<UpdateInput>) => {
   const r = checkUpdate({ ...base, ...input });
   return r.ok ? null : r.error;
@@ -29,9 +29,15 @@ describe("checkUpdate", () => {
     expect(err({ audience: undefined })).toBe("Choose who should see this update.");
   });
 
-  it("removes duplicate ids, trims text and defaults important to false", () => {
-    const r = checkUpdate({ ...base, title: "  Exam week  ", important: undefined, audience: { batchIds: ["B1", "B1", " "], studentIds: ["S1", "S1"] } });
-    expect(r).toMatchObject({ ok: true, title: "Exam week", important: false, audience: { batchIds: ["B1"], studentIds: ["S1"] } });
+  it("removes duplicate ids, trims text and defaults the priority to normal", () => {
+    const r = checkUpdate({ ...base, title: "  Exam week  ", priority: undefined, audience: { batchIds: ["B1", "B1", " "], studentIds: ["S1", "S1"] } });
+    expect(r).toMatchObject({ ok: true, title: "Exam week", priority: "normal", audience: { batchIds: ["B1"], studentIds: ["S1"] } });
+  });
+
+  it("takes a priority of normal, important or urgent, and nothing else", () => {
+    expect(checkUpdate({ ...base, priority: "urgent" })).toMatchObject({ ok: true, priority: "urgent" });
+    expect(checkUpdate({ ...base, priority: "important" })).toMatchObject({ ok: true, priority: "important" });
+    expect(err({ priority: "panic" as never })).toBe("Choose a priority.");
   });
 });
 
