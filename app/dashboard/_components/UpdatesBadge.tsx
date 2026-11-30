@@ -40,20 +40,42 @@ function Count() {
   if (!count) return null;
   return (
     <span data-updates-badge className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread update${count === 1 ? "" : "s"}`}>
-      {/* While there are unread updates, the whole Updates menu row asks for attention: a light red wash on the row
-          and the megaphone gives a short ring every few seconds. Scoped to the link that holds this badge, so no other
-          menu item or stylesheet changes; the ring stops for people who ask for less motion. */}
+      {/* While there are unread updates, the whole Updates menu row asks for attention:
+          - the icon circle turns red with a white megaphone, and rings every few seconds
+          - the row gets a red wash, a red label, and a soft red halo that swells and fades
+          Scoped to the link that holds this badge, so no other menu item or stylesheet changes. People who ask for
+          less motion get the same red highlight, standing still. */}
       <style>{`
-        a:has(> [data-updates-badge]):not([aria-current="page"]) { background-color: rgb(244 63 94 / 0.10); }
+        a:has(> [data-updates-badge]):not([aria-current="page"]) {
+          background-color: rgb(244 63 94 / 0.12);
+          color: rgb(190 18 60);
+          font-weight: 600;
+          box-shadow: 0 0 0 1px rgb(244 63 94 / 0.35);
+        }
+        a:has(> [data-updates-badge]):not([aria-current="page"]) > span:first-child {
+          background-color: rgb(225 29 72);
+          color: #fff;
+        }
+        html[data-theme="dark"] a:has(> [data-updates-badge]):not([aria-current="page"]) {
+          background-color: rgb(244 63 94 / 0.18);
+          color: rgb(253 164 175);
+        }
         @keyframes updates-ring {
-          0%, 78%, 100% { transform: rotate(0deg); }
-          82% { transform: rotate(-16deg); }
-          86% { transform: rotate(14deg); }
-          90% { transform: rotate(-10deg); }
-          94% { transform: rotate(6deg); }
+          0%, 70%, 100% { transform: rotate(0deg) scale(1); }
+          74% { transform: rotate(-18deg) scale(1.12); }
+          78% { transform: rotate(16deg) scale(1.12); }
+          82% { transform: rotate(-12deg) scale(1.08); }
+          86% { transform: rotate(8deg) scale(1.04); }
+          90% { transform: rotate(-3deg) scale(1); }
+        }
+        @keyframes updates-halo {
+          0% { box-shadow: 0 0 0 1px rgb(244 63 94 / 0.45), 0 0 0 0 rgb(244 63 94 / 0.40); }
+          70% { box-shadow: 0 0 0 1px rgb(244 63 94 / 0.45), 0 0 0 10px rgb(244 63 94 / 0); }
+          100% { box-shadow: 0 0 0 1px rgb(244 63 94 / 0.45), 0 0 0 0 rgb(244 63 94 / 0); }
         }
         @media (prefers-reduced-motion: no-preference) {
-          a:has(> [data-updates-badge]) svg { transform-origin: 30% 60%; animation: updates-ring 3.2s ease-in-out infinite; }
+          a:has(> [data-updates-badge]):not([aria-current="page"]) { animation: updates-halo 2.4s ease-out infinite; }
+          a:has(> [data-updates-badge]):not([aria-current="page"]) > span:first-child { animation: updates-ring 2.4s ease-in-out infinite; }
         }
       `}</style>
       {/* a soft ring that keeps reminding — only for people who haven't asked for less motion */}
