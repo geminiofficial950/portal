@@ -1,0 +1,160 @@
+import "server-only";
+import { ObjectId, type Filter } from "mongodb";
+import { getDb } from "./db";
+import type { FileRef } from "./submission-meta";
+import { meantFor, type AdminUpdateDTO, type StudentUpdateDTO, type UpdateAudience, type UpdateDTO, type UpdateInput } from "./update-meta";
+
+// Updates (college news for students) and who has read them. Students are only read here, never changed.
+type UpdateDoc = {
+  _id?: ObjectId;
+  title: string;
+  message: string;
+  important: boolean;
+  audience: UpdateAudience;
+  attachment: FileRef | null;
+  postedBy: string;
+  postedAt: Date;
+  editedAt: Date | null;
+};
+type ReadDoc = { studentId: string; updateId: string; readAt: Date };
+type StudentFacts = { studentId: string; status: string; createdAt: Date; batchIds: string[] };
+
+let indexesReady: Promise<unknown> | undefined;
+async function collections() {
+  const db = await getDb();
+  const updates = db.collection<UpdateDoc>("studentUpdates");
+  const reads = db.collection<ReadDoc>("studentUpdateReads");
+  indexesReady ??= Promise.all([
+    updates.createIndex({ important: -1, postedAt: -1 }),
+    reads.createIndex({ studentId: 1, updateId: 1 }, { unique: true }),
+    reads.createIndex({ updateId: 1 }),
+  ]);
+  await indexesReady;
+  return { db, updates, reads };
+}
+
+const ORDER = { important: -1, postedAt: -1, _id: -1 } as const;
+
+const toDTO = (d: UpdateDoc): UpdateDTO => ({
+  id: d._id!.toHexString(),
+  title: d.title,
+  message: d.message,
+  important: d.important,
+  audience: d.audience,
+  attachment: d.attachment,
+  postedBy: d.postedBy,
+  postedAt: d.postedAt.toISOString(),
+  editedAt: d.editedAt ? d.editedAt.toISOString() : null,
+});
+
+// A student's batches: `batchIds`, plus the single `groupId` older records use
+async function studentFacts(studentId: string): Promise<StudentFacts | null> {
+  const { db } = await collections();
+  const d = await db
+    .collection<{ studentId: string; status: string; createdAt?: Date; batchIds?: string[]; groupId?: string }>("students")
+    .findOne({ studentId }, { projection: { studentId: 1, status: 1, createdAt: 1, batchIds: 1, groupId: 1 } });
+  if (!d) return null;
+  return { studentId: d.studentId, status: d.status, createdAt: d.createdAt ?? new Date(0), batchIds: [...new Set([...(d.batchIds ?? []), ...(d.groupId ? [d.groupId] : [])])] };
+}
+
+// Updates meant for this student
+const forStudent = (s: StudentFacts): Filter<UpdateDoc> => ({
+  $or: [{ "audience.all": true }, { "audience.batchIds": { $in: s.batchIds } }, { "audience.studentIds": s.studentId }],
+});
+
+const asId = (id: string) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
+
+export async function createUpdate(input: UpdateInput & { attachment: FileRef | null }, postedBy: string): Promise<UpdateDTO> {
+  const { updates } = await collections();
+  const doc: UpdateDoc = {
+    title: input.title,
+    message: input.message,
+    important: input.important,
+    audience: input.audience,
+    attachment: input.attachment,
+    postedBy,
+    postedAt: new Date(),
+    editedAt: null,
+  };
+  const res = await updates.insertOne(doc);
+  return toDTO({ ...doc, _id: res.insertedId });
+}
+
+// Changes the content and audience; the posted date, who posted it and who has read it stay
+export async function editUpdate(id: string, input: UpdateInput & { attachment: FileRef | null }): Promise<UpdateDTO | null> {
+  const _id = asId(id);
+  if (!_id) return null;
+  const { updates } = await collections();
+  const doc = await updates.findOneAndUpdate(
+    { _id },
+    { $set: { title: input.title, message: input.message, important: input.important, audience: input.audience, attachment: input.attachment, editedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  return doc ? toDTO(doc) : null;
+}
+
+export async function deleteUpdate(id: string): Promise<boolean> {
+  const _id = asId(id);
+  if (!_id) return false;
+  const { updates, reads } = await collections();
+  const res = await updates.deleteOne({ _id });
+  await reads.deleteMany({ updateId: id });
+  return res.deletedCount === 1;
+}
+
+export async function getUpdate(id: string): Promise<UpdateDTO | null> {
+  const _id = asId(id);
+  if (!_id) return null;
+  const doc = await (await collections()).updates.findOne({ _id });
+  return doc ? toDTO(doc) : null;
+}
+
+// Staff list: important first, then newest, with how many active students in the audience have read each
+export async function listUpdatesForAdmin(): Promise<AdminUpdateDTO[]> {
+  const { db, updates, reads } = await collections();
+  const docs = await updates.find().sort(ORDER).toArray();
+  const students = db.collection<{ studentId: string; status: string; batchIds?: string[]; groupId?: string }>("students");
+  return Promise.all(
+    docs.map(async (d) => {
+      const a = d.audience;
+      const who =
+        a.all === true
+          ? { status: "Active" }
+          : { status: "Active", $or: [{ batchIds: { $in: a.batchIds } }, { groupId: { $in: a.batchIds } }, { studentId: { $in: a.studentIds } }] };
+      const ids = (await students.find(who, { projection: { studentId: 1 } }).toArray()).map((s) => s.studentId);
+      const seen = ids.length ? await reads.countDocuments({ updateId: d._id!.toHexString(), studentId: { $in: ids } }) : 0;
+      return { ...toDTO(d), seen, total: ids.length };
+    }),
+  );
+}
+
+// A student's list: every update meant for them (also ones from before they joined); "new" = unread and posted
+// after their account was made
+export async function listUpdatesForStudent(studentId: string): Promise<StudentUpdateDTO[]> {
+  const s = await studentFacts(studentId);
+  if (!s) return [];
+  const { updates, reads } = await collections();
+  const docs = await updates.find(forStudent(s)).sort(ORDER).toArray();
+  const read = new Set((await reads.find({ studentId, updateId: { $in: docs.map((d) => d._id!.toHexString()) } }).toArray()).map((r) => r.updateId));
+  return docs.map((d) => ({ ...toDTO(d), isNew: d.postedAt >= s.createdAt && !read.has(d._id!.toHexString()) }));
+}
+
+export async function countUnread(studentId: string): Promise<number> {
+  return (await listUpdatesForStudent(studentId)).filter((u) => u.isNew).length;
+}
+
+export async function markRead(studentId: string, updateIds: string[]) {
+  if (!updateIds.length) return;
+  const { reads } = await collections();
+  const readAt = new Date();
+  await reads.bulkWrite(
+    [...new Set(updateIds)].map((updateId) => ({
+      updateOne: { filter: { studentId, updateId }, update: { $setOnInsert: { studentId, updateId, readAt } }, upsert: true },
+    })),
+  );
+}
+
+export async function studentCanSee(updateId: string, studentId: string): Promise<boolean> {
+  const [u, s] = await Promise.all([getUpdate(updateId), studentFacts(studentId)]);
+  return !!u && !!s && meantFor(u.audience, s);
+}
