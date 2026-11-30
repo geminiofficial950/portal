@@ -4,7 +4,8 @@ import Calendar, { type CalendarDue } from "./_components/Calendar";
 import Notification from "./_components/Notification";
 import PortalPromotions from "./_components/PortalPromotions";
 import SupportHub from "./_components/SupportHub";
-import { ArrowRightIcon, BoxIcon, ClipboardIcon, HomeIcon, MailIcon, PhoneIcon, ShieldIcon, TicketIcon } from "./_components/icons";
+import { ArrowRightIcon, BoxIcon, ClipboardIcon, TicketIcon } from "./_components/icons";
+import DashboardTopCard from "./_components/DashboardTopCard";
 import { listCourseAssessments } from "@/lib/assessments";
 import { requireStudent } from "@/lib/auth";
 import { getCourse } from "@/lib/courses";
@@ -13,11 +14,9 @@ import { listRequests } from "@/lib/documents";
 import { listStudentDueDates } from "@/lib/due-dates";
 import { listHiddenUnits } from "@/lib/hidden-units";
 import { liveModules } from "@/lib/module-meta";
-import { initials } from "@/lib/format";
 import { getStudent, studyCodes } from "@/lib/students";
 import { listTickets } from "@/lib/tickets";
 import { listUnitRecords } from "@/lib/unit-records";
-import { PRIORITY_LABEL, type StudentUpdateDTO, type UpdatePriority } from "@/lib/update-meta";
 import { listUpdatesForStudent } from "@/lib/updates";
 import { unitAccess } from "@/lib/unit-status-meta";
 
@@ -143,8 +142,8 @@ function Cards({ links }: { links: Card[] }) {
   );
 }
 
-// The top of the dashboard: the student's card (ID and requests, the rest under "Show more") beside their
-// latest announcements (two shown, the rest under "Show all")
+// The top of the dashboard: one card — the student's details on one side, their announcements on the other
+// (either side can open to fill the card; see DashboardTopCard)
 async function Profile() {
   const session = await requireStudent();
   const [student, requests, announcements] = await Promise.all([
@@ -152,158 +151,19 @@ async function Profile() {
     listExtensionRequests({ studentId: session.sub }),
     listUpdatesForStudent(session.sub),
   ]);
-  const main: ProfileDetail[] = [
-    { label: "Student ID", value: session.sub, icon: ClipboardIcon },
-    { label: "Student portal requests", value: requests.length, icon: TicketIcon, href: "/dashboard/requests" },
-  ];
-  const more: ProfileDetail[] = [
-    { label: "Email", value: student?.email, icon: MailIcon },
-    { label: "Phone", value: student?.phone, icon: PhoneIcon },
-    { label: "State", value: student?.state, icon: HomeIcon },
-    { label: "Account status", value: student?.status, icon: ShieldIcon },
-  ];
-
   return (
-    // side by side only when the centre column has room for both (a wide screen); otherwise one under the other
-    <div className="@container">
-      <div className="grid items-start gap-5 @[40rem]:grid-cols-2">
-        <ProfileCard name={student?.name ?? session.name} main={main} more={more} />
-        <AnnouncementsCard announcements={announcements} />
-      </div>
-    </div>
-  );
-}
-
-type ProfileDetail = {
-  label: string;
-  value?: string | number;
-  icon: typeof BoxIcon;
-  className?: string;
-  href?: string;
-};
-
-function ProfileField({ label, value, icon: Icon, className = "", href }: ProfileDetail) {
-  if (value === undefined || value === "") return null;
-
-  return (
-    <div className={`grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] gap-x-2.5 ${className}`}>
-      <span aria-hidden="true" className="row-span-2 grid size-8 place-items-center rounded-lg bg-[var(--s-soft)]">
-        <Icon className="size-4" />
-      </span>
-      <dt className="text-xs font-medium text-ink/75">{label}</dt>
-      <dd className="wrap-anywhere text-sm font-semibold text-ink">
-        {href ? <Link href={href} aria-label={`${label}: ${value}`} className="hover:underline">{value}</Link> : value}
-      </dd>
-    </div>
-  );
-}
-
-// a "Show more" / "Show less" toggle for a <details> (no script needed)
-const toggle =
-  "inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-[var(--s-soft)] [&::-webkit-details-marker]:hidden";
-const Chevron = () => (
-  <svg aria-hidden viewBox="0 0 24 24" className="size-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
-function ProfileCard({ name, main, more }: { name: string; main: ProfileDetail[]; more: ProfileDetail[] }) {
-  return (
-    <section aria-label="My details" className="s-card @container h-full rounded-[1.75rem] p-5 sm:p-6">
-      <div className="flex items-center gap-4">
-        <span aria-hidden="true" className="s-profile-avatar grid size-16 shrink-0 place-items-center rounded-2xl text-2xl font-bold">
-          {initials(name)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="s-student-name wrap-anywhere text-2xl font-semibold leading-tight">{name}</h2>
-          <p className="mt-1 text-sm font-medium text-ink/75">Student</p>
-        </div>
-      </div>
-      <dl className="mt-5 grid gap-x-5 gap-y-4 border-t border-[var(--s-line)] pt-4 @[20rem]:grid-cols-2">
-        {main.map((detail) => <ProfileField key={detail.label} {...detail} />)}
-      </dl>
-      <details className="group mt-3">
-        <summary className={`${toggle} -ml-3`}>
-          <span className="group-open:hidden">Show more</span>
-          <span className="hidden group-open:inline">Show less</span>
-          <Chevron />
-        </summary>
-        <dl className="mt-3 grid gap-x-5 gap-y-4 @[20rem]:grid-cols-2">
-          {more.map((detail) => <ProfileField key={detail.label} {...detail} />)}
-        </dl>
-        <Link
-          href="/dashboard/course"
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--s-line)] bg-[var(--s-soft)] px-4 py-2 text-sm font-semibold text-ink transition hover:bg-[var(--s-badge-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--s-dark)]"
-        >
-          My Courses
-          <ArrowRightIcon className="size-4 -rotate-45" />
-        </Link>
-      </details>
-    </section>
-  );
-}
-
-const PILL: Record<UpdatePriority, string> = { normal: "", important: "bg-amber-100 text-amber-900", urgent: "bg-rose-100 text-rose-800" };
-const announced = (iso: string) =>
-  new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Melbourne" }).format(new Date(iso));
-
-function AnnouncementItem({ a }: { a: StudentUpdateDTO }) {
-  return (
-    <li className="py-3 first:pt-0 last:pb-0">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-ink/65">
-        {a.priority !== "normal" && <span className={`rounded-full px-2 py-0.5 font-semibold ${PILL[a.priority]}`}>{PRIORITY_LABEL[a.priority]}</span>}
-        {a.isNew && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">New</span>}
-        <time dateTime={a.postedAt}>{announced(a.postedAt)}</time>
-      </p>
-      <p className="mt-1 text-base font-semibold leading-snug text-ink">{a.title}</p>
-      <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-sm text-ink/75">{a.message}</p>
-    </li>
-  );
-}
-
-// the latest announcements; "Show all" opens the rest here, and "Open" goes to the full page.
-// Seeing them here doesn't mark them read — only the Announcements page does.
-function AnnouncementsCard({ announcements }: { announcements: StudentUpdateDTO[] }) {
-  const fresh = announcements.filter((a) => a.isNew).length;
-  const first = announcements.slice(0, 2);
-  const rest = announcements.slice(2);
-  return (
-    <section aria-labelledby="dash-announcements" className="s-card h-full rounded-[1.75rem] p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="dash-announcements" className="flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
-          Announcements
-          {fresh > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold tabular-nums text-white">{fresh} new</span>}
-        </h2>
-        <Link
-          href="/dashboard/updates"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--s-line)] bg-[var(--s-soft)] px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:bg-[var(--s-badge-hover)]"
-        >
-          Open
-          <ArrowRightIcon className="size-4 -rotate-45" />
-        </Link>
-      </div>
-      {announcements.length === 0 ? (
-        <p className="mt-4 text-sm text-ink/70">No announcements yet. College news will show here.</p>
-      ) : (
-        <>
-          <ul className="mt-4 divide-y divide-[var(--s-line)] border-t border-[var(--s-line)] pt-3">
-            {first.map((a) => <AnnouncementItem key={a.id} a={a} />)}
-          </ul>
-          {rest.length > 0 && (
-            <details className="group mt-3">
-              <summary className={`${toggle} -ml-3`}>
-                <span className="group-open:hidden">Show all ({announcements.length})</span>
-                <span className="hidden group-open:inline">Show less</span>
-                <Chevron />
-              </summary>
-              <ul className="mt-3 divide-y divide-[var(--s-line)] border-t border-[var(--s-line)] pt-3">
-                {rest.map((a) => <AnnouncementItem key={a.id} a={a} />)}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
-    </section>
+    <DashboardTopCard
+      student={{
+        name: student?.name ?? session.name,
+        studentId: session.sub,
+        requests: requests.length,
+        email: student?.email,
+        phone: student?.phone,
+        state: student?.state,
+        status: student?.status,
+      }}
+      announcements={announcements}
+    />
   );
 }
 
