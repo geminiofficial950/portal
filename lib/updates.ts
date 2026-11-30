@@ -109,23 +109,32 @@ export async function getUpdate(id: string): Promise<UpdateDTO | null> {
   return doc ? toDTO(doc) : null;
 }
 
-// Staff list: important first, then newest, with how many active students in the audience have read each
-export async function listUpdatesForAdmin(): Promise<AdminUpdateDTO[]> {
+// Staff list: important first, then newest, with how many active students in the audience have read each.
+// Active students and the read records are loaded once and matched in memory (not two queries per update).
+// `onlyId`: just that update's row (after saving one).
+export async function listUpdatesForAdmin(onlyId?: string): Promise<AdminUpdateDTO[]> {
   const { db, updates, reads } = await collections();
-  const docs = await updates.find().sort(ORDER).toArray();
-  const students = db.collection<{ studentId: string; status: string; batchIds?: string[]; groupId?: string }>("students");
-  return Promise.all(
-    docs.map(async (d) => {
-      const a = d.audience;
-      const who =
-        a.all === true
-          ? { status: "Active" }
-          : { status: "Active", $or: [{ batchIds: { $in: a.batchIds } }, { groupId: { $in: a.batchIds } }, { studentId: { $in: a.studentIds } }] };
-      const ids = (await students.find(who, { projection: { studentId: 1 } }).toArray()).map((s) => s.studentId);
-      const seen = ids.length ? await reads.countDocuments({ updateId: d._id!.toHexString(), studentId: { $in: ids } }) : 0;
-      return { ...toDTO(d), seen, total: ids.length };
-    }),
-  );
+  const one = onlyId ? asId(onlyId) : null;
+  if (onlyId && !one) return [];
+  const docs = await updates.find(one ? { _id: one } : {}).sort(ORDER).toArray();
+  if (!docs.length) return [];
+  const active = (
+    await db
+      .collection<{ studentId: string; status: string; batchIds?: string[]; groupId?: string }>("students")
+      .find({ status: "Active" }, { projection: { studentId: 1, batchIds: 1, groupId: 1 } })
+      .toArray()
+  ).map((d) => ({ studentId: d.studentId, batchIds: [...(d.batchIds ?? []), ...(d.groupId ? [d.groupId] : [])] }));
+  const readers = new Map<string, Set<string>>();
+  for (const r of await reads.find({ updateId: { $in: docs.map((d) => d._id!.toHexString()) } }, { projection: { updateId: 1, studentId: 1 } }).toArray()) {
+    if (!readers.has(r.updateId)) readers.set(r.updateId, new Set());
+    readers.get(r.updateId)!.add(r.studentId);
+  }
+  return docs.map((d) => {
+    const id = d._id!.toHexString();
+    const audience = active.filter((s) => meantFor(d.audience, s));
+    const read = readers.get(id);
+    return { ...toDTO(d), total: audience.length, seen: read ? audience.filter((s) => read.has(s.studentId)).length : 0 };
+  });
 }
 
 // A student's list: every update meant for them (also ones from before they joined); "new" = unread and posted
@@ -139,8 +148,14 @@ export async function listUpdatesForStudent(studentId: string): Promise<StudentU
   return docs.map((d) => ({ ...toDTO(d), isNew: d.postedAt >= s.createdAt && !read.has(d._id!.toHexString()) }));
 }
 
+// The badge number: only ids are fetched (it runs on every page change and once a minute)
 export async function countUnread(studentId: string): Promise<number> {
-  return (await listUpdatesForStudent(studentId)).filter((u) => u.isNew).length;
+  const s = await studentFacts(studentId);
+  if (!s) return 0;
+  const { updates, reads } = await collections();
+  const ids = (await updates.find({ ...forStudent(s), postedAt: { $gte: s.createdAt } }, { projection: { _id: 1 } }).toArray()).map((d) => d._id!.toHexString());
+  if (!ids.length) return 0;
+  return ids.length - (await reads.countDocuments({ studentId, updateId: { $in: ids } }));
 }
 
 export async function markRead(studentId: string, updateIds: string[]) {

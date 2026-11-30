@@ -7,7 +7,7 @@ import { ownedUploads } from "@/lib/files";
 import { getBatch } from "@/lib/groups";
 import { getStudent } from "@/lib/students";
 import { checkUpdate, type AdminUpdateDTO, type UpdateInput } from "@/lib/update-meta";
-import { createUpdate, deleteUpdate, editUpdate, listUpdatesForAdmin } from "@/lib/updates";
+import { createUpdate, deleteUpdate, editUpdate, getUpdate, listUpdatesForAdmin } from "@/lib/updates";
 
 type Saved = { ok: true; update: AdminUpdateDTO } | { ok: false; error: string };
 
@@ -29,7 +29,10 @@ export async function saveUpdateAction(id: string | null, input: UpdateInput): P
   }
 
   let attachment = null;
-  if (u.attachmentId) {
+  // keeping the file an update already has (any admin may edit any update) needs no new check
+  const kept = id ? (await getUpdate(id))?.attachment : null;
+  if (u.attachmentId && kept?.id === u.attachmentId) attachment = kept;
+  else if (u.attachmentId) {
     [attachment] = await ownedUploads([u.attachmentId], admin.sub);
     if (!attachment) return { ok: false, error: "The attachment couldn’t be added. Upload it again." };
     if (!/\.(pdf|png|jpe?g)$/i.test(attachment.name)) return { ok: false, error: "Attach a PDF, JPG or PNG." };
@@ -39,7 +42,7 @@ export async function saveUpdateAction(id: string | null, input: UpdateInput): P
   if (!saved) return { ok: false, error: "That update was already deleted." };
   await logActivity(admin.label, `${id ? "edited" : "posted"} the update “${saved.title}”`, "student");
   refresh();
-  const update = (await listUpdatesForAdmin()).find((x) => x.id === saved.id);
+  const [update] = await listUpdatesForAdmin(saved.id);
   return update ? { ok: true, update } : { ok: false, error: "That update was already deleted." };
 }
 

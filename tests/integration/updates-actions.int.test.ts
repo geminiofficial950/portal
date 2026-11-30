@@ -1,7 +1,8 @@
 import { ObjectId } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({ requireAdmin: async () => ({ sub: "superadmin", name: "Admin", label: "Admin", isSuper: true, role: "admin" }) }));
+let admin = { sub: "superadmin", name: "Admin", label: "Admin", isSuper: true, role: "admin" };
+vi.mock("@/lib/auth", () => ({ requireAdmin: async () => admin }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const { getDb } = await import("@/lib/db");
@@ -46,5 +47,21 @@ describe("admin update actions", () => {
     expect(edited).toMatchObject({ ok: true, update: { title: "Edited", postedAt: first.update.postedAt, total: 1 } });
     expect(await deleteUpdateAction(first.update.id)).toEqual({ ok: true });
     expect(await deleteUpdateAction(first.update.id)).toEqual({ ok: false, error: "That update was already deleted." });
+  });
+
+  it("another admin can edit an update and keep its attachment", async () => {
+    const db = await getDb();
+    const pdf = file("superadmin", "rules.pdf");
+    await db.collection("uploads.files").insertOne(pdf);
+    const posted = await saveUpdateAction(null, { ...base, title: "With file", attachmentId: pdf._id.toString() });
+    if (!posted.ok) throw new Error(posted.error);
+    admin = { sub: "A2", name: "Riya", label: "Riya (Admin)", isSuper: false, role: "admin" };
+    const edited = await saveUpdateAction(posted.update.id, { ...base, title: "With file, edited", attachmentId: pdf._id.toString() });
+    expect(edited).toMatchObject({ ok: true, update: { title: "With file, edited", attachment: { id: pdf._id.toString() } } });
+    // a different file that A2 didn't upload is still refused
+    const other = file("superadmin", "other.pdf");
+    await db.collection("uploads.files").insertOne(other);
+    expect(await saveUpdateAction(posted.update.id, { ...base, attachmentId: other._id.toString() })).toEqual({ ok: false, error: "The attachment couldn’t be added. Upload it again." });
+    admin = { sub: "superadmin", name: "Admin", label: "Admin", isSuper: true, role: "admin" };
   });
 });

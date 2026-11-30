@@ -69,4 +69,11 @@ describe("updates", () => {
     expect(await db.collection("studentUpdateReads").countDocuments({ updateId: u.id })).toBe(0);
     expect((await listUpdatesForAdmin()).some((x) => x.id === u.id)).toBe(false);
   });
+
+  it("can give staff the row for one update", async () => {
+    const a = await createUpdate(input({ title: "One row" }), "Admin");
+    const rows = await listUpdatesForAdmin(a.id);
+    expect(rows.map((r) => r.id)).toEqual([a.id]);
+    expect(rows[0]).toMatchObject({ total: 4, seen: 0 }); // S1, S2, S3 and S5 (added earlier) are active; S4 is suspended
+  });
 });
