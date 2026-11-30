@@ -1,13 +1,22 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 const READ_EVENT = "stella:updates-read"; // sent by the Updates page after it marks updates read
 
 // The unread number on the student's Updates menu item. Fetches its own count, so the layout doesn't change:
 // on load, on every page change, about once a minute, and right after the Updates page marks them read.
+// It reads the URL (usePathname), so it sits in its own Suspense boundary for prerendering.
 export default function UpdatesBadge() {
+  return (
+    <Suspense fallback={null}>
+      <Count />
+    </Suspense>
+  );
+}
+
+function Count() {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
 
