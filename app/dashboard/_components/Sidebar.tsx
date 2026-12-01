@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { logout } from "../../actions/auth";
 import ThemeToggle from "../../components/ThemeToggle";
 import {
+  BellIcon,
   BookIcon,
   BroadcastIcon,
   BoxIcon,
@@ -75,6 +76,7 @@ const variants = {
       // { label: "Classes", href: "/superadmin/classroom", icon: VideoIcon },
       { label: "Requests", href: "/superadmin/requests", icon: ClipboardIcon },
       { label: "Promotions", href: "/superadmin/promotions", icon: BroadcastIcon },
+      { label: "Announcements", href: "/superadmin/updates", icon: BellIcon },
       { label: "Admins", href: "/superadmin/admins", icon: ShieldIcon, superOnly: true },
       { label: "Support", href: "/superadmin/tickets", icon: TicketIcon },
       { label: "Settings", href: "/superadmin/settings", icon: SettingsIcon, superOnly: true },

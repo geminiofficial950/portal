@@ -150,3 +150,63 @@ async function sendUpdates(input: MailInput) {
   }
 }
 
+
+// "Someone filled the LMS feedback form" — to every active Admin account when a student submits "Help us improve your
+// LMS". Only who sent it and the reference; the answers stay in the portal (Admin → Support), behind the login.
+export function lmsFeedbackEmail(college: string, link: string, f: { ticketId: string; studentName: string; studentId: string }) {
+  const who = `${f.studentName} (${f.studentId})`;
+  const subject = `New LMS feedback from ${who} · ${f.ticketId}`;
+  const text = `${who} filled the LMS feedback form (Help us improve your LMS).\nReference: ${f.ticketId}\n\nView it in Support: ${link}\n\n${college}`;
+  const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f4f2fa;font-family:Arial,Helvetica,sans-serif;color:#1f1b2e">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2fa;padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;padding:32px 28px">
+<tr><td style="font-size:14px;font-weight:bold;color:#5b3f99;letter-spacing:.5px">${escape(college)}</td></tr>
+<tr><td style="padding-top:18px;font-size:22px;font-weight:bold;line-height:1.35;color:#1f1b2e">New LMS feedback</td></tr>
+<tr><td style="padding-top:10px;font-size:16px;line-height:1.5;color:#1f1b2e"><strong>${escape(who)}</strong> filled the LMS feedback form (Help us improve your LMS).</td></tr>
+<tr><td style="padding-top:6px;font-size:14px;line-height:1.5;color:#6b6780">Reference ${escape(f.ticketId)}</td></tr>
+<tr><td style="padding-top:24px"><a href="${escape(link)}" style="display:inline-block;background:#5b3f99;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold;padding:13px 28px;border-radius:12px">View feedback</a></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, text, html };
+}
+
+/** Builds the LMS feedback email with the college's name and the Support link */
+export async function buildLmsFeedbackEmail(f: { ticketId: string; studentName: string; studentId: string }) {
+  const { college } = await getSettings();
+  senderName = college.name || "Stella College";
+  const link = `${(process.env.PORTAL_URL || "https://lms.eduskills.com.au").replace(/\/+$/, "")}/admin/tickets`;
+  return lmsFeedbackEmail(college.name || "Stella College", link, f);
+}
+
+/** Emails every active Admin after the submission has answered; a mail problem is only logged */
+export function mailLmsFeedback(f: { ticketId: string; studentName: string; studentId: string }) {
+  const send = async () => {
+    try {
+      const mail = await buildLmsFeedbackEmail(f);
+      const only = process.env.MAIL_ONLY_TO?.trim().toLowerCase();
+      const admins = (await listAdmins()).filter((a) => a.active && a.email?.trim());
+      for (const a of admins) {
+        if (only && mailbox(a.email) !== mailbox(only)) {
+          console.info(`[student-mail] not emailing ${a.email}: skipped (MAIL_ONLY_TO)`);
+          continue;
+        }
+        try {
+          await deliver({ to: a.email.trim(), ...mail });
+        } catch (err) {
+          console.error(`[student-mail] couldn't email ${a.email}:`, err instanceof Error ? err.message : err);
+        }
+      }
+    } catch (err) {
+      console.error("[student-mail]", err instanceof Error ? err.message : err);
+    }
+  };
+  try {
+    after(send);
+  } catch {
+    void send(); // not inside a request (a script or a test)
+  }
+}
+
+/** Sends one LMS feedback email straight to `to` (manual testing only — ignores MAIL_ONLY_TO) */
+export async function sendLmsFeedbackTestEmail(to: string, f: { ticketId: string; studentName: string; studentId: string }) {
+  await deliver({ to, ...(await buildLmsFeedbackEmail(f)) });
+}

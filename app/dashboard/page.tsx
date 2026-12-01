@@ -4,7 +4,8 @@ import Calendar, { type CalendarDue } from "./_components/Calendar";
 import Notification from "./_components/Notification";
 import PortalPromotions from "./_components/PortalPromotions";
 import SupportHub from "./_components/SupportHub";
-import { ArrowRightIcon, BoxIcon, ClipboardIcon, HomeIcon, MailIcon, PhoneIcon, ShieldIcon, TicketIcon } from "./_components/icons";
+import { ArrowRightIcon, BoxIcon, ClipboardIcon, TicketIcon } from "./_components/icons";
+import DashboardTopCard from "./_components/DashboardTopCard";
 import { listCourseAssessments } from "@/lib/assessments";
 import { requireStudent } from "@/lib/auth";
 import { getCourse } from "@/lib/courses";
@@ -13,10 +14,10 @@ import { listRequests } from "@/lib/documents";
 import { listStudentDueDates } from "@/lib/due-dates";
 import { listHiddenUnits } from "@/lib/hidden-units";
 import { liveModules } from "@/lib/module-meta";
-import { initials } from "@/lib/format";
 import { getStudent, studyCodes } from "@/lib/students";
 import { listTickets } from "@/lib/tickets";
 import { listUnitRecords } from "@/lib/unit-records";
+import { listUpdatesForStudent } from "@/lib/updates";
 import { unitAccess } from "@/lib/unit-status-meta";
 
 // The three cards at the top, counted for the logged-in student
@@ -141,78 +142,28 @@ function Cards({ links }: { links: Card[] }) {
   );
 }
 
+// The top of the dashboard: one card — the student's details on one side, their announcements on the other
+// (either side can open to fill the card; see DashboardTopCard)
 async function Profile() {
   const session = await requireStudent();
-  const [student, requests] = await Promise.all([
+  const [student, requests, announcements] = await Promise.all([
     getStudent(session.sub),
     listExtensionRequests({ studentId: session.sub }),
+    listUpdatesForStudent(session.sub),
   ]);
-  const details = [
-    { label: "Student ID", value: session.sub, icon: ClipboardIcon },
-    { label: "Email", value: student?.email, icon: MailIcon },
-    { label: "Phone", value: student?.phone, icon: PhoneIcon },
-  ];
-  const activity = [
-    { label: "State", value: student?.state, icon: HomeIcon, className: "@[23rem]:col-span-2 @[43rem]:col-span-1" },
-    { label: "Account status", value: student?.status, icon: ShieldIcon },
-    { label: "Student portal requests", value: requests.length, icon: TicketIcon, href: "/dashboard/requests" },
-  ];
-
-  return <ProfileCard name={student?.name ?? session.name} details={details} activity={activity} />;
-}
-
-type ProfileDetail = {
-  label: string;
-  value?: string | number;
-  icon: typeof BoxIcon;
-  className?: string;
-  href?: string;
-};
-
-function ProfileField({ label, value, icon: Icon, className = "", href }: ProfileDetail) {
-  if (value === undefined || value === "") return null;
-
   return (
-    <div className={`grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] gap-x-2.5 ${className}`}>
-      <span aria-hidden="true" className="row-span-2 grid size-8 place-items-center rounded-lg bg-[var(--s-soft)]">
-        <Icon className="size-4" />
-      </span>
-      <dt className="text-xs font-medium text-ink/75">{label}</dt>
-      <dd className="wrap-anywhere text-sm font-semibold text-ink">
-        {href ? <Link href={href} aria-label={`${label}: ${value}`} className="hover:underline">{value}</Link> : value}
-      </dd>
-    </div>
-  );
-}
-
-function ProfileCard({ name, details, activity }: { name: string; details: ProfileDetail[]; activity: ProfileDetail[] }) {
-  return (
-    <section aria-label="My details" className="s-card @container rounded-[1.75rem] p-5 sm:p-6">
-      <div className="flex flex-wrap items-center gap-4 @[26rem]:flex-nowrap">
-        <span aria-hidden="true" className="s-profile-avatar grid size-16 shrink-0 place-items-center rounded-2xl text-2xl font-bold">
-          {initials(name)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="s-student-name wrap-anywhere text-3xl font-semibold leading-tight">{name}</h2>
-          <p className="mt-1 text-sm font-medium text-ink/75">Student</p>
-        </div>
-        <div className="w-full @[26rem]:w-auto">
-          <Link
-            href="/dashboard/course"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--s-line)] bg-[var(--s-soft)] px-4 py-2 text-sm font-semibold text-ink transition hover:bg-[var(--s-badge-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--s-dark)]"
-          >
-            My Courses
-            <ArrowRightIcon className="size-4 -rotate-45" />
-          </Link>
-        </div>
-      </div>
-      <dl className="mt-5 grid gap-x-5 gap-y-4 border-t border-[var(--s-line)] pt-4 @[23rem]:grid-cols-2 @[43rem]:grid-cols-3">
-        {details.map((detail) => <ProfileField key={detail.label} {...detail} />)}
-      </dl>
-      <dl className="mt-4 grid gap-x-5 gap-y-4 @[23rem]:grid-cols-2 @[43rem]:grid-cols-3">
-        {activity.map((detail) => <ProfileField key={detail.label} {...detail} />)}
-      </dl>
-    </section>
+    <DashboardTopCard
+      student={{
+        name: student?.name ?? session.name,
+        studentId: session.sub,
+        requests: requests.length,
+        email: student?.email,
+        phone: student?.phone,
+        state: student?.state,
+        status: student?.status,
+      }}
+      announcements={announcements}
+    />
   );
 }
 

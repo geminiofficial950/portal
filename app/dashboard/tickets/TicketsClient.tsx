@@ -12,7 +12,6 @@ import {
 } from "../_components/icons";
 import { TICKET_TOPICS, type TicketDTO, type TicketStatus } from "@/lib/ticket-meta";
 import { createTicketAction, replyAsStudentAction } from "./actions";
-import BookingResults from "./BookingResults";
 import SupportCards from "./SupportCards";
 
 // Students see friendlier names for the same statuses admins use
@@ -112,7 +111,6 @@ export default function TicketsClient({ initialTickets, me }: { initialTickets: 
       {/* Book support: one card per support group (Learning support, Access and equity, …) */}
       <SupportCards
         me={me}
-        bookings={requests.length}
         onBooked={(t) => {
           setRequests((list) => [t, ...list]);
           setSelectedId(t.ticketId);
@@ -199,9 +197,6 @@ export default function TicketsClient({ initialTickets, me }: { initialTickets: 
           </div>
         </form>
       )}
-
-      {/* After booking: a simple card per booking with its result (the chat view below is hidden with SHOW_ASK_FORM) */}
-      {!SHOW_ASK_FORM && <BookingResults tickets={requests} onUpdate={(t) => setRequests((list) => list.map((r) => (r.ticketId === t.ticketId ? t : r)))} />}
 
       {SHOW_ASK_FORM && requests.length > 0 && (
         <div className="grid gap-8 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:gap-10">
