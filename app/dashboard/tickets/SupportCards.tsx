@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
-import { CalendarIcon, CloseIcon, InfoIcon, PhoneIcon } from "../_components/icons";
+import Link from "next/link";
+import { ChatIcon, CloseIcon, InfoIcon, PhoneIcon } from "../_components/icons";
 import GuidedBooking from "./GuidedBooking";
 import SupportIcon from "./SupportIcons";
 import { SUPPORT_GROUPS, type SupportGroup } from "@/lib/support-booking-meta";
@@ -25,15 +25,13 @@ const ArrowUpRight = ({ className = "" }: { className?: string }) => (
 );
 
 // "Support, made simple": one card per support group. Selecting a card grows it into the guided booking for that group
-// (needs → time → confirm); the booking appears under "Your bookings" and in Admin → Support.
+// (needs → time → confirm); the booking goes to Admin → Support.
 // "Feedback and concerns" has no booking — it's the row with the form button under the cards.
 export default function SupportCards({
   me,
-  bookings,
   onBooked,
 }: {
   me: { name: string; studentId: string; email: string };
-  bookings: number;
   onBooked: (t: TicketDTO) => void;
 }) {
   // the group being booked, and where its card was on screen (the booking grows out of it)
@@ -56,15 +54,9 @@ export default function SupportCards({
     }, 190);
   };
 
-  const showBookings = () => {
-    const el = document.getElementById("my-bookings-heading");
-    if (!el) return void toast("You haven’t booked any support yet.");
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
     <section aria-labelledby="support-heading" className="space-y-4">
-      {/* lg: pushed down a little so My bookings sits below the Text Style / clock bar in the top-right corner */}
+      {/* lg: pushed down a little so the heading sits below the Text Style / clock bar in the top-right corner */}
       <div className="flex flex-wrap items-end justify-between gap-3 lg:pt-7">
         <div key={booking ? "guided" : "cards"} className="support-rise">
           <h1 id="support-heading" className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
@@ -72,15 +64,6 @@ export default function SupportCards({
           </h1>
           <p className="mt-1.5 text-base text-ink/80">{booking ? "A few simple steps to book the help you need." : "Choose what you need help with."}</p>
         </div>
-        <button
-          type="button"
-          onClick={showBookings}
-          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--s-line)] bg-[var(--s-card)] px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:bg-[var(--s-soft)]"
-        >
-          <CalendarIcon className="h-4 w-4" />
-          My bookings
-          {bookings > 0 && <span className="rounded-full bg-[var(--s-soft)] px-2 text-xs tabular-nums">{bookings}</span>}
-        </button>
       </div>
 
       {booking ? (
@@ -145,6 +128,23 @@ export default function SupportCards({
             </button>
           </div>
         ))}
+
+        {/* LMS feedback form — the whole row opens it; its words come from the form document */}
+        <Link
+          href="/dashboard/tickets/lms-feedback"
+          className="group flex items-center gap-4 rounded-2xl border border-[var(--s-line)] bg-[var(--s-card)] px-5 py-4 transition-colors hover:bg-[var(--s-soft)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--s-dark)]/20"
+        >
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--s-soft)] text-ink">
+            <ChatIcon className="h-6 w-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold text-ink">Help us improve your LMS</span>
+            <span className="block text-sm text-ink/75">LMS feedback and feature suggestions</span>
+          </span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--s-dark)] text-white transition-transform group-hover:translate-x-0.5">
+            <ArrowUpRight className="h-4 w-4" />
+          </span>
+        </Link>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-[#132124] px-5 py-4 text-white sm:px-7">

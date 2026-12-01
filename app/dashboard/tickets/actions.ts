@@ -8,7 +8,9 @@ import { BOOKING_TOPIC_PREFIX, checkBooking, timeLabel, type BookingInput } from
 import { ownedUploads } from "@/lib/files";
 import { TECH_SUPPORT_TOPIC, TICKET_ATTACHMENTS_MAX, TICKET_TOPICS, type TicketDTO } from "@/lib/ticket-meta";
 import { addTicketMessage, createTicket } from "@/lib/tickets";
+import { mailLmsFeedback } from "@/lib/student-mail";
 import { ACTION_SHORT, CONCERN_FILES_MAX, CONCERN_TOPIC, checkConcern, concernText, type ConcernInput } from "@/lib/concern-meta";
+import { LMS_FEEDBACK_TOPIC, LMS_FILES_MAX, checkLmsFeedback, handlingShort, lmsFeedbackText, lmsPriority, type LmsFeedbackInput } from "@/lib/lms-feedback-meta";
 
 type Result = { ok: true; ticket: TicketDTO } | { ok: false; error: string };
 
@@ -147,6 +149,37 @@ export async function submitConcernAction(input: Partial<ConcernInput> & { fileI
   await logActivity(session.name, `submitted ${short.toLowerCase()} ${ticket.ticketId}`, "ticket");
   await logStudent({ studentId: session.sub, studentName: session.name, action: "Feedback and concerns", detail: `${ticket.ticketId} · ${short} · ${c.category}` });
   revalidatePath("/dashboard/tickets");
+  revalidatePath("/superadmin", "layout");
+  return { ok: true, ticket };
+}
+
+// LMS feedback form ("Help us improve your LMS"). Saved only when the student submits: it becomes a Support ticket
+// ("LMS feedback · <handling>") that Admin → Support handles. Linked to the student's account — never anonymous.
+// `fileIds`: screenshots the student uploaded on submit (/api/files), at most LMS_FILES_MAX, PNG or JPG only.
+export async function submitLmsFeedbackAction(input: Partial<LmsFeedbackInput> & { fileIds?: string[] }): Promise<Result> {
+  const session = await requireStudent();
+  const c = checkLmsFeedback(input);
+  if (!c.ok) return c;
+
+  const ids = [...new Set((Array.isArray(input.fileIds) ? input.fileIds : []).map(String))];
+  if (ids.length > LMS_FILES_MAX) return { ok: false, error: `Add at most ${LMS_FILES_MAX} screenshots.` };
+  const owned = await ownedUploads(ids, session.sub);
+  const attachments = owned.filter((f) => /\.(png|jpe?g)$/i.test(f.name));
+  if (attachments.length !== ids.length) return { ok: false, error: "A screenshot couldn’t be added. Upload it again (PNG or JPG)." };
+
+  const short = handlingShort(c.handling);
+  const ticket = await createTicket({
+    studentId: session.sub,
+    studentName: session.name,
+    topic: `${LMS_FEEDBACK_TOPIC} · ${short}`,
+    subject: `${LMS_FEEDBACK_TOPIC}: ${short}${c.satisfaction ? ` · ${c.satisfaction}` : ""}`.slice(0, 140),
+    text: lmsFeedbackText(c),
+    attachments,
+    priority: lmsPriority(c),
+  });
+  await logActivity(session.name, `submitted LMS feedback ${ticket.ticketId}`, "ticket");
+  await logStudent({ studentId: session.sub, studentName: session.name, action: "LMS feedback", detail: `${ticket.ticketId} · ${short}` });
+  mailLmsFeedback({ ticketId: ticket.ticketId, studentName: session.name, studentId: session.sub }); // tells the Admins, after this answers
   revalidatePath("/superadmin", "layout");
   return { ok: true, ticket };
 }

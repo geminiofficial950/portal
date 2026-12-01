@@ -39,7 +39,8 @@ function Count() {
 
   if (!count) return null;
   return (
-    <span data-updates-badge className="relative ml-auto grid h-6 min-w-6 place-items-center" aria-label={`${count} unread announcement${count === 1 ? "" : "s"}`}>
+    // sits on the top-right corner of the menu icon (the link is `relative`), so it never takes room from the label
+    <span data-updates-badge className="absolute left-6 top-0.5 grid place-items-center" aria-label={`${count} unread announcement${count === 1 ? "" : "s"}`}>
       {/* While there are unread updates, the whole Updates menu row asks for attention:
           - the icon circle turns red with a white megaphone, and rings every few seconds
           - the row gets a red wash, a red label, and a soft red halo that swells and fades
@@ -78,9 +79,7 @@ function Count() {
           a:has(> [data-updates-badge]):not([aria-current="page"]) > span:first-child { animation: updates-ring 2.4s ease-in-out infinite; }
         }
       `}</style>
-      {/* a soft ring that keeps reminding — only for people who haven't asked for less motion */}
-      <span aria-hidden className="absolute inset-0 rounded-full bg-rose-500/35 motion-safe:animate-ping" />
-      <span aria-hidden className="relative grid h-6 min-w-6 place-items-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums text-white">
+      <span aria-hidden className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-white">
         {count > 9 ? "9+" : count}
       </span>
     </span>

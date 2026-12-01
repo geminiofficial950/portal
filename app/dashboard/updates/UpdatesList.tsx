@@ -6,6 +6,7 @@ import { FileIcon, PhoneIcon } from "../_components/icons";
 import { messageParts, PRIORITY_LABEL, type StudentUpdateDTO, type UpdatePriority } from "@/lib/update-meta";
 import { markUpdatesReadAction } from "./actions";
 import AttachmentViewer from "./AttachmentViewer";
+import ExpiryLabel from "../_components/ExpiryLabel";
 
 const UPDATES_READ_EVENT = "stella:updates-read"; // the menu badge (UpdatesBadge) listens for this
 
@@ -197,6 +198,7 @@ function UpdateCard({ update: u, onView }: { update: StudentUpdateDTO; onView: (
               <time dateTime={u.postedAt}>{when(u.postedAt)}</time> · {u.postedBy}
               {u.editedAt ? " · Edited" : ""}
             </p>
+            <ExpiryLabel expiresOn={u.expiresOn} />
           </div>
           <h2 id={`update-${u.id}`} className="mt-2 text-xl font-semibold leading-snug text-ink">
             {u.title}

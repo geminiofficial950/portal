@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkUpdate, meantFor, messageParts, type UpdateInput } from "@/lib/update-meta";
+import { checkUpdate, expiryLabel, meantFor, melbourneDay, messageParts, type UpdateInput } from "@/lib/update-meta";
 
 const base: UpdateInput = { title: "Campus closed Friday", message: "The Melbourne campus is closed on Friday.", priority: "normal", audience: { all: true }, attachmentId: null };
 const err = (input: Partial<UpdateInput>) => {
@@ -57,5 +57,29 @@ describe("messageParts", () => {
   });
   it("keeps markup as plain text", () => {
     expect(messageParts("<script>alert(1)</script>")).toEqual([{ text: "<script>alert(1)</script>" }]);
+  });
+});
+
+describe("announcement expiry", () => {
+  it("accepts no expiry or a real day, and refuses anything else", () => {
+    expect(checkUpdate({ ...base, expiresOn: null })).toMatchObject({ ok: true, expiresOn: null });
+    expect(checkUpdate({ ...base, expiresOn: "2026-12-03" })).toMatchObject({ ok: true, expiresOn: "2026-12-03" });
+    expect(err({ expiresOn: "2026-02-30" })).toMatch(/expiry date/);
+    expect(err({ expiresOn: "next week" })).toMatch(/expiry date/);
+  });
+
+  it("says how long is left, then Expired after the last day", () => {
+    const today = "2026-12-01";
+    expect(expiryLabel(null, today)).toBeNull();
+    expect(expiryLabel("2026-12-03", today)).toEqual({ expired: false, text: "Expires in 2 days" });
+    expect(expiryLabel("2026-12-02", today)).toEqual({ expired: false, text: "Expires tomorrow" });
+    expect(expiryLabel("2026-12-01", today)).toEqual({ expired: false, text: "Expires today" });
+    expect(expiryLabel("2026-11-30", today)).toEqual({ expired: true, text: "Expired" });
+    expect(expiryLabel("2027-01-01", today)?.text).toBe("Expires in 31 days");
+  });
+
+  it("counts days in Melbourne", () => {
+    // 14:00 UTC on 30 Nov is already 1 Dec in Melbourne (UTC+11)
+    expect(melbourneDay(new Date("2026-11-30T14:00:00Z"))).toBe("2026-12-01");
   });
 });

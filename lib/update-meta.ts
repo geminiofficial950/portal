@@ -15,7 +15,8 @@ export const PRIORITY_RANK: Record<UpdatePriority, number> = { urgent: 0, import
 /** Who sees an update: every student, or anyone in a chosen batch, or a chosen student */
 export type UpdateAudience = { all: true } | { all?: false; batchIds: string[]; studentIds: string[] };
 
-export type UpdateInput = { title: string; message: string; priority: UpdatePriority; audience: UpdateAudience; attachmentId: string | null };
+/** `expiresOn`: the last day it's current (YYYY-MM-DD, Melbourne), or null for no expiry. After that day it shows "Expired". */
+export type UpdateInput = { title: string; message: string; priority: UpdatePriority; audience: UpdateAudience; attachmentId: string | null; expiresOn?: string | null };
 
 export type UpdateDTO = {
   id: string;
@@ -27,6 +28,7 @@ export type UpdateDTO = {
   postedBy: string;
   postedAt: string; // ISO
   editedAt: string | null; // ISO
+  expiresOn: string | null; // YYYY-MM-DD (Melbourne), the last day it's current
 };
 export type AdminUpdateDTO = UpdateDTO & { seen: number; total: number };
 export type StudentUpdateDTO = UpdateDTO & { isNew: boolean };
@@ -34,7 +36,7 @@ export type StudentUpdateDTO = UpdateDTO & { isNew: boolean };
 const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean))];
 
 /** Checks and tidies an update. It doesn't check that the batches and students exist (the server does). */
-export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & UpdateInput) | { ok: false; error: string } {
+export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & UpdateInput & { expiresOn: string | null }) | { ok: false; error: string } {
   const title = String(input?.title ?? "").trim();
   if (!title) return { ok: false, error: "Add a title." };
   if (title.length > UPDATE_TITLE_MAX) return { ok: false, error: `Keep the title under ${UPDATE_TITLE_MAX} characters.` };
@@ -54,7 +56,32 @@ export function checkUpdate(input: Partial<UpdateInput>): ({ ok: true } & Update
   const priority = input?.priority ?? "normal";
   if (!UPDATE_PRIORITIES.includes(priority)) return { ok: false, error: "Choose a priority." };
   const attachmentId = input?.attachmentId ? String(input.attachmentId) : null;
-  return { ok: true, title, message, priority, audience, attachmentId };
+  const expiresOn = input?.expiresOn ? String(input.expiresOn).trim() : null;
+  if (expiresOn && !isDay(expiresOn)) return { ok: false, error: "Enter a valid expiry date." };
+  return { ok: true, title, message, priority, audience, attachmentId, expiresOn };
+}
+
+// a real calendar day (2026-02-30 isn't)
+const isDay = (d: string) => {
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
+};
+
+/** Today in Melbourne, as YYYY-MM-DD */
+export const melbourneDay = (at = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+
+/**
+ * The expiry label for an update on `today` (YYYY-MM-DD): "Expired" after its last day, otherwise how long is left.
+ * null when it has no expiry date.
+ */
+export function expiryLabel(expiresOn: string | null | undefined, today: string): { expired: boolean; text: string } | null {
+  if (!expiresOn || !isDay(expiresOn)) return null;
+  const days = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return { expired: true, text: "Expired" };
+  if (days === 0) return { expired: false, text: "Expires today" };
+  if (days === 1) return { expired: false, text: "Expires tomorrow" };
+  return { expired: false, text: `Expires in ${days} days` };
 }
 
 /** Is this update meant for this student (their current batches)? */

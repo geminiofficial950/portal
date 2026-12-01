@@ -511,7 +511,6 @@ function Sent({ ticketId, formal }: { ticketId: string; formal: boolean }) {
             ? "We’ll start working on your formal complaint within 2 business days and tell you who your contact person is."
             : "We’ll be in touch, and we aim to sort out concerns within 5 business days."}
         </p>
-        <p className="mt-2 text-sm text-ink/65">You can follow it, and any replies, under Student support → Your bookings</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/dashboard/tickets" className="rounded-full bg-[var(--s-dark)] px-6 py-3 text-base font-semibold text-white transition-opacity hover:opacity-90">
             Back to Student support

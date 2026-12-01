@@ -2,14 +2,15 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import toast from "react-hot-toast";
-import { PRIORITY_LABEL, PRIORITY_RANK, UPDATE_MESSAGE_MAX, UPDATE_PRIORITIES, UPDATE_TITLE_MAX, type AdminUpdateDTO, type UpdateAudience, type UpdatePriority } from "@/lib/update-meta";
+import { melbourneDay, PRIORITY_LABEL, PRIORITY_RANK, UPDATE_MESSAGE_MAX, UPDATE_PRIORITIES, UPDATE_TITLE_MAX, type AdminUpdateDTO, type UpdateAudience, type UpdatePriority } from "@/lib/update-meta";
+import ExpiryLabel from "../../dashboard/_components/ExpiryLabel";
 import type { FileRef } from "@/lib/submission-meta";
 import { deleteUpdateAction, saveUpdateAction } from "./actions";
 
 type Option = { id: string; name: string; detail: string };
-type Draft = { id: string | null; title: string; message: string; priority: UpdatePriority; all: boolean; batchIds: string[]; studentIds: string[]; attachment: FileRef | null; file: File | null };
+type Draft = { id: string | null; title: string; message: string; priority: UpdatePriority; all: boolean; batchIds: string[]; studentIds: string[]; attachment: FileRef | null; file: File | null; expiresOn: string };
 
-const empty: Draft = { id: null, title: "", message: "", priority: "normal", all: true, batchIds: [], studentIds: [], attachment: null, file: null };
+const empty: Draft = { id: null, title: "", message: "", priority: "normal", all: true, batchIds: [], studentIds: [], attachment: null, file: null, expiresOn: "" };
 // what each priority does for students, shown under the dropdown
 const PRIORITY_HELP: Record<UpdatePriority, string> = {
   normal: "Listed by date",
@@ -54,6 +55,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
       studentIds: u.audience.all === true ? [] : u.audience.studentIds,
       attachment: u.attachment,
       file: null,
+      expiresOn: u.expiresOn ?? "",
     });
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
@@ -78,6 +80,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
         priority: draft.priority,
         audience: draft.all ? { all: true } : { batchIds: draft.batchIds, studentIds: draft.studentIds },
         attachmentId,
+        expiresOn: draft.expiresOn || null,
       });
       if (!res.ok) return void toast.error(res.error);
       setUpdates((list) => {
@@ -172,17 +175,41 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
             <p className="mt-1 text-ink/60">PDF, JPG or PNG, up to 10 MB</p>
           </div>
 
-          <label className="block max-w-xs text-sm font-semibold">
-            Priority
-            <select value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as UpdatePriority })} className={input}>
-              {UPDATE_PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block font-normal text-ink/60">{PRIORITY_HELP[draft.priority]}</span>
-          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Priority
+              <select value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as UpdatePriority })} className={input}>
+                {UPDATE_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABEL[p]}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block font-normal text-ink/60">{PRIORITY_HELP[draft.priority]}</span>
+            </label>
+            <label className="block text-sm font-semibold">
+              Expiry date (optional)
+              <input
+                type="date"
+                value={draft.expiresOn}
+                min={draft.id ? undefined : melbourneDay()}
+                onChange={(e) => setDraft({ ...draft, expiresOn: e.target.value })}
+                className={input}
+              />
+              <span className="mt-1 flex items-center gap-2 font-normal text-ink/60">
+                {draft.expiresOn ? (
+                  <>
+                    Students will see <ExpiryLabel expiresOn={draft.expiresOn} />
+                    <button type="button" onClick={() => setDraft({ ...draft, expiresOn: "" })} className="font-semibold text-rose-700 underline underline-offset-2">
+                      Clear
+                    </button>
+                  </>
+                ) : (
+                  "Its last day. After it, students see it marked Expired."
+                )}
+              </span>
+            </label>
+          </div>
 
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={busy} className="rounded-full bg-plum px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-plum-light disabled:opacity-60">
@@ -203,6 +230,7 @@ export default function UpdatesAdmin({ initialUpdates, batches, students }: { in
                 <h2 className="wrap-anywhere text-lg font-semibold">
                   {u.priority !== "normal" && <span className={`mr-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold ${priorityPill[u.priority]}`}>{PRIORITY_LABEL[u.priority]}</span>}
                   {u.title}
+                  <ExpiryLabel expiresOn={u.expiresOn} className="ml-2 align-middle" />
                 </h2>
                 <p className="text-sm text-ink/75">
                   {audienceText(u.audience)} · {when(u.postedAt)} · {u.postedBy}

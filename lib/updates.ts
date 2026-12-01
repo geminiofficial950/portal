@@ -16,6 +16,7 @@ type UpdateDoc = {
   postedBy: string;
   postedAt: Date;
   editedAt: Date | null;
+  expiresOn?: string | null; // YYYY-MM-DD (Melbourne), the last day it's current
 };
 type ReadDoc = { studentId: string; updateId: string; readAt: Date };
 type StudentFacts = { studentId: string; status: string; createdAt: Date; batchIds: string[] };
@@ -49,6 +50,7 @@ const toDTO = (d: UpdateDoc): UpdateDTO => ({
   postedBy: d.postedBy,
   postedAt: d.postedAt.toISOString(),
   editedAt: d.editedAt ? d.editedAt.toISOString() : null,
+  expiresOn: d.expiresOn ?? null,
 });
 
 // A student's batches: `batchIds`, plus the single `groupId` older records use
@@ -79,6 +81,7 @@ export async function createUpdate(input: UpdateInput & { attachment: FileRef | 
     postedBy,
     postedAt: new Date(),
     editedAt: null,
+    expiresOn: input.expiresOn ?? null,
   };
   const res = await updates.insertOne(doc);
   return toDTO({ ...doc, _id: res.insertedId });
@@ -91,7 +94,7 @@ export async function editUpdate(id: string, input: UpdateInput & { attachment: 
   const { updates } = await collections();
   const doc = await updates.findOneAndUpdate(
     { _id },
-    { $set: { title: input.title, message: input.message, priority: input.priority, audience: input.audience, attachment: input.attachment, editedAt: new Date() }, $unset: { important: "" } },
+    { $set: { title: input.title, message: input.message, priority: input.priority, audience: input.audience, attachment: input.attachment, expiresOn: input.expiresOn ?? null, editedAt: new Date() }, $unset: { important: "" } },
     { returnDocument: "after" },
   );
   return doc ? toDTO(doc) : null;

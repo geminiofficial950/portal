@@ -15,6 +15,7 @@ import {
 } from "@/lib/ticket-meta";
 import { BOOKING_TOPIC_PREFIX } from "@/lib/support-booking-meta";
 import { CONCERN_TOPIC } from "@/lib/concern-meta";
+import { LMS_FEEDBACK_TOPIC } from "@/lib/lms-feedback-meta";
 import { assignTicketAction, replyTicketAction, setTicketPriorityAction, setTicketStatusAction } from "./actions";
 
 const statusStyle: Record<TicketStatus, string> = {
@@ -35,10 +36,11 @@ type Assignee = { trainerId: string; name: string };
 
 export default function TicketsClient({ initialTickets, assignees }: { initialTickets: TicketDTO[]; assignees: Assignee[] }) {
   const [list, setList] = useState(initialTickets);
-  const [filter, setFilter] = useState<"All" | "Bookings" | "Tech support" | "Concerns" | TicketStatus>("All");
+  const [filter, setFilter] = useState<"All" | "Bookings" | "Tech support" | "Concerns" | "LMS feedback" | TicketStatus>("All");
   const isBooking = (t: TicketDTO) => t.topic.startsWith(BOOKING_TOPIC_PREFIX);
   const isTech = (t: TicketDTO) => t.topic === TECH_SUPPORT_TOPIC; // raised from the student sidebar's "Tech support" button
   const isConcern = (t: TicketDTO) => t.topic.startsWith(CONCERN_TOPIC); // the Student Feedback and Concerns Form
+  const isLms = (t: TicketDTO) => t.topic.startsWith(LMS_FEEDBACK_TOPIC); // "Help us improve your LMS"
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
   const q = query.trim().toLowerCase();
   const visible = list.filter(
     (t) =>
-      (filter === "All" || (filter === "Bookings" ? isBooking(t) : filter === "Tech support" ? isTech(t) : filter === "Concerns" ? isConcern(t) : t.status === filter)) &&
+      (filter === "All" || (filter === "Bookings" ? isBooking(t) : filter === "Tech support" ? isTech(t) : filter === "Concerns" ? isConcern(t) : filter === "LMS feedback" ? isLms(t) : t.status === filter)) &&
       (!q || t.subject.toLowerCase().includes(q) || t.studentName.toLowerCase().includes(q) || t.ticketId.toLowerCase().includes(q)),
   );
   const open = list.find((t) => t.ticketId === openId) ?? null;
@@ -91,7 +93,7 @@ export default function TicketsClient({ initialTickets, assignees }: { initialTi
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {(["All", "Bookings", "Tech support", "Concerns", ...TICKET_STATUSES] as const).map((f) => (
+          {(["All", "Bookings", "Tech support", "Concerns", "LMS feedback", ...TICKET_STATUSES] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
